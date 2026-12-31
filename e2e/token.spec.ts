@@ -2,10 +2,12 @@
  * Which origin gets the ID token. The two servers here are real ones, because a browser doesn't
  * treat the answers of Playwright's routes as it treats a redirect or a request to another origin.
  */
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createServer as createSecureServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { READ } from './notifications';
+import { QUESTION, READ } from './notifications';
 import { expect, scriptFile, sinceVersion2, test, TOKEN } from './portal';
 
 interface Received {
@@ -14,23 +16,41 @@ interface Received {
     readonly authorization: string | undefined;
 }
 
+type Answer = (request: IncomingMessage, response: ServerResponse) => void;
+
+/** A key and a certificate for this run, in one PEM text. The browser is told to accept it. */
+function temporaryCertificate(): { key: string; cert: string } {
+    const pem = execFileSync(
+        'openssl',
+        'req -x509 -newkey rsa:2048 -nodes -keyout - -out - -days 1 -subj /CN=127.0.0.1'.split(' '),
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    return { key: pem, cert: pem };
+}
+
 class TestServer {
     readonly received: Received[] = [];
+    readonly #scheme: 'http' | 'https';
     readonly #server: Server;
 
-    constructor(answer: (request: IncomingMessage, response: ServerResponse) => void) {
-        this.#server = createServer((request, response) => {
+    constructor(answer: Answer, scheme: 'http' | 'https' = 'http') {
+        const listener: Answer = (request, response) => {
             const { method, url, headers } = request;
             this.received.push({ method, url, authorization: headers.authorization });
             answer(request, response);
-        });
+        };
+        this.#scheme = scheme;
+        this.#server =
+            scheme === 'http'
+                ? createServer(listener)
+                : createSecureServer(temporaryCertificate(), listener);
     }
 
     async start(): Promise<string> {
         await new Promise<void>((resolve) => {
             this.#server.listen(0, '127.0.0.1', resolve);
         });
-        return `http://127.0.0.1:${(this.#server.address() as AddressInfo).port}`;
+        return `${this.#scheme}://127.0.0.1:${(this.#server.address() as AddressInfo).port}`;
     }
 
     stop(): void {
@@ -39,35 +59,58 @@ class TestServer {
     }
 }
 
-function list(address: string): string {
-    return `<notification-list oidc-url="/userinfo" notification-api-url="${address}"></notification-list>`;
+function list(address: string, tokenOrigins = ''): string {
+    return `<notification-list oidc-url="/userinfo" notification-api-url="${address}" token-origins="${tokenOrigins}"></notification-list>`;
 }
 
+/** Lets a page on any origin read an answer, and send the headers of the components. */
+const CORS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+};
+
 test.describe('the ID token', () => {
+    test.use({ ignoreHTTPSErrors: true });
+
     let api: TestServer;
     let portal: TestServer;
+    /** An API on another origin, which redirects to `api`. */
+    let redirecting: TestServer;
     let apiOrigin: string;
+    let redirectingOrigin: string;
     let portalOrigin: string;
 
     test.beforeEach(async ({ scriptType }) => {
         api = new TestServer((_request, response) => {
             response.writeHead(200, {
-                'Access-Control-Allow-Origin': '*',
-                'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+                ...CORS,
                 'Content-Type': 'application/json',
             });
             response.end(JSON.stringify([READ]));
         });
         apiOrigin = await api.start();
+        redirecting = new TestServer(({ method }, response) => {
+            // A preflight can't be redirected
+            response.writeHead(method === 'OPTIONS' ? 204 : 302, {
+                ...CORS,
+                ...(method !== 'OPTIONS' && { Location: `${apiOrigin}/redirected` }),
+            });
+            response.end();
+        }, 'https');
+        redirectingOrigin = await redirecting.start();
         portal = new TestServer(({ url }, response) => {
-            if (url === '/list.js') {
+            if (url === '/list.js' || url === '/modal.js') {
                 response.writeHead(200, {
                     'Access-Control-Allow-Origin': '*',
                     'Content-Type': 'text/javascript',
                 });
-                response.end(readFileSync(scriptFile('notification-list'), 'utf8'));
+                response.end(readFileSync(scriptFile(`notification-${url.slice(1, -3)}`), 'utf8'));
             } else if (url === '/userinfo') {
                 response.end(TOKEN);
+            } else if (url === '/question') {
+                const action = { id: 'accept', label: 'Accept', apiUrl: '/redirect' };
+                response.writeHead(200, { 'Content-Type': 'application/json' });
+                response.end(JSON.stringify([{ ...QUESTION, availableActions: [action] }]));
             } else if (url === '/redirect') {
                 response.writeHead(302, { Location: `${apiOrigin}/redirected` });
                 response.end();
@@ -78,12 +121,16 @@ test.describe('the ID token', () => {
                 });
                 response.end(JSON.stringify([READ]));
             } else {
-                const script = `<script src="/list.js" ${scriptType === 'module' ? 'type="module"' : 'defer'}></script>`;
+                const load = scriptType === 'module' ? 'type="module"' : 'defer';
+                const script = `<script src="/list.js" ${load}></script>`;
                 const variable = `<script>var origin = "${apiOrigin}";</script>`;
                 const both = script + list('/api') + list(`${apiOrigin}/direct`);
                 const bodies: Record<string, string> = {
                     '/direct-page': script + list(`${apiOrigin}/direct`),
                     '/redirect-page': script + list('/redirect'),
+                    '/allowed-redirect-page':
+                        script + list(`${redirectingOrigin}/allowed`, redirectingOrigin),
+                    '/modal-page': `<script src="/modal.js" ${load}></script><notification-modal user-info-api-url="/userinfo" notification-api-url="/question"></notification-modal>`,
                     '/page': both,
                     '/page?variable': variable + both,
                     '/frame': `<iframe srcdoc='${both}'></iframe>`,
@@ -106,6 +153,7 @@ test.describe('the ID token', () => {
     test.afterEach(() => {
         api.stop();
         portal.stop();
+        redirecting.stop();
     });
 
     test('is not fetched for, or sent to, another origin', async ({ page }) => {
@@ -156,5 +204,32 @@ test.describe('the ID token', () => {
         });
         const gets = api.received.filter(({ method }) => method === 'GET');
         expect(gets).toEqual([{ method: 'GET', url: '/redirected', authorization: undefined }]);
+    });
+
+    test('does not follow a redirect from an allowed origin to another one', async ({ page }) => {
+        sinceVersion2();
+        await page.goto(`${portalOrigin}/allowed-redirect-page`);
+        await expect(page.getByRole('heading', { name: 'Book available' })).toBeVisible();
+        const [first, second] = [redirecting, api].map(({ received }) =>
+            received.filter(({ method }) => method === 'GET'),
+        );
+        expect(first).toEqual([
+            { method: 'GET', url: '/allowed', authorization: `Bearer ${TOKEN}` },
+        ]);
+        expect(second).toEqual([{ method: 'GET', url: '/redirected', authorization: undefined }]);
+    });
+
+    test('is not in the request of an action, which stays on the origin', async ({ page }) => {
+        sinceVersion2();
+        await page.goto(`${portalOrigin}/modal-page`);
+        const failure = page.waitForEvent('console', (message) => message.type() === 'error');
+        await page.getByRole('button', { name: 'Accept' }).click();
+        await failure;
+        expect(portal.received).toContainEqual({
+            method: 'POST',
+            url: '/redirect',
+            authorization: undefined,
+        });
+        expect(api.received).toEqual([]);
     });
 });
