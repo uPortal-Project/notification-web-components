@@ -1,26 +1,38 @@
 /*
- * This Gradle build script enables each Web Component to prepare a -SNAPSHOT webjar distribution
- * and install it in your local Maven repository.
+ * This Gradle build script packs each Web Component as a -SNAPSHOT webjar and installs it in your
+ * local Maven repository. Run 'npm run build' first.
  *
- * Use '$ ./gradlew :@uportal:<project.name>:install' to build & install a single project, or simply
- * '$ ./gradlew install' to build & install all projects at once.
+ * Use '$ ./gradlew :@uportal:<project.name>:install' to install a single project, or simply
+ * '$ ./gradlew install' to install all projects at once.
  */
 
 subprojects {
 
     apply plugin: 'java'
-    apply plugin: 'maven'
+    apply plugin: 'maven-publish'
 
-    def jsonFile = file("${projectDir}/package.json")
-    def parsedJson = new groovy.json.JsonSlurper().parseText(jsonFile.text)
-    project.version = parsedJson.version + '-SNAPSHOT'
+    version = new groovy.json.JsonSlurper().parse(file('package.json')).version + '-SNAPSHOT'
 
-    jar {
-        baseName "uportal__${project.name}"
-        from '.'
-        exclude 'build'
-        exclude 'node_modules'
-        into "META-INF/resources/webjars/uportal__${project.name}/${project.version}"
+    tasks.named('jar') {
+        from(projectDir) {
+            include 'dist/**', 'package.json', 'README.md'
+            into "META-INF/resources/webjars/uportal__${project.name}/${project.version}"
+        }
+    }
+
+    publishing {
+        publications {
+            webjar(MavenPublication) {
+                artifactId = "uportal__${project.name}"
+                from components.java
+            }
+        }
+    }
+
+    tasks.register('install') {
+        description = 'Installs the webjar in the local Maven repository.'
+        group = 'publishing'
+        dependsOn 'publishToMavenLocal'
     }
 
 }
