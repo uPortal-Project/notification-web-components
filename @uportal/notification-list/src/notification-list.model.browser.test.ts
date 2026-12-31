@@ -30,7 +30,7 @@ const FIRST: NotificationRequest = {
     notificationApiUrl: '/first',
     userInfoApiUrl: USER_INFO,
     debug: false,
-    credentials: 'same-origin',
+    tokenOrigins: '',
 };
 const NEWS: readonly Notification[] = [{ id: 'a', title: 'News' }];
 

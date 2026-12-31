@@ -98,7 +98,7 @@ describe('notification-modal model: simple paths', () => {
                 notificationApiUrl: NOTIFICATIONS,
                 userInfoApiUrl: USER_INFO,
                 debug: false,
-                credentials: 'include',
+                tokenOrigins: '',
             },
         },
         // The outcomes of the request happen once; only the user's events apply after them

@@ -26,6 +26,7 @@ const MENU = 'notifications';
 export class NotificationIcon extends LitElement {
     static override properties: PropertyDeclarations = {
         debug: flagProperty('debug'),
+        tokenOrigins: textProperty('token-origins', ''),
         userInfoApiUrl: textProperty('user-info-api-url', '/uPortal/api/v5-1/userinfo'),
         notificationApiUrl: textProperty(
             'notification-api-url',
@@ -159,6 +160,7 @@ export class NotificationIcon extends LitElement {
     ];
 
     declare debug: boolean;
+    declare tokenOrigins: string;
     declare userInfoApiUrl: string;
     declare notificationApiUrl: string;
     declare seeAllNotificationsUrl: string;
@@ -181,6 +183,7 @@ export class NotificationIcon extends LitElement {
     constructor() {
         super();
         this.debug = false;
+        this.tokenOrigins = '';
         this.userInfoApiUrl = '/uPortal/api/v5-1/userinfo';
         this.notificationApiUrl = '/NotificationPortlet/api/v2/notifications';
         this.seeAllNotificationsUrl = '/uPortal/p/notification';
@@ -193,7 +196,7 @@ export class NotificationIcon extends LitElement {
             notificationApiUrl: this.notificationApiUrl,
             userInfoApiUrl: this.userInfoApiUrl,
             debug: this.debug,
-            credentials: 'same-origin',
+            tokenOrigins: this.tokenOrigins,
         };
     }
 

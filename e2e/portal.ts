@@ -58,7 +58,8 @@ const root = join(import.meta.dirname, '..');
 /** How the page loads the script, set by the project (playwright.config.ts). */
 export type ScriptType = 'classic' | 'module';
 
-function script(name: string): string {
+/** The built script of a component, or the published one of version 1. */
+export function scriptFile(name: string): string {
     if (name === 'vue') {
         return join(root, '.legacy/vue/dist/vue.min.js');
     }
@@ -117,7 +118,7 @@ export const test = base.extend<{ portal: Portal; scriptType: ScriptType }>({
                     if (file !== undefined) {
                         await route.fulfill({
                             contentType: 'text/javascript',
-                            body: readFileSync(script(file), 'utf8'),
+                            body: readFileSync(scriptFile(file), 'utf8'),
                         });
                         return;
                     }

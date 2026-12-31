@@ -25,11 +25,25 @@ component loads its notifications again.
 | --- | --- | --- |
 | `notification-api-url` | `/NotificationPortlet/api/v2/notifications` | The notification API |
 | `user-info-api-url` (`oidc-url` for the list) | `/uPortal/api/v5-1/userinfo` | The portal's endpoint for the user's ID token |
+| `token-origins` | none | Other origins that get the ID token, separated by spaces, see below |
 | `debug` | off | Asks the API without an ID token, for a page without a portal. `debug`, `debug="true"` and `debug="false"` work. |
 
-A component makes two requests: a `GET` for the ID token, with the user's cookies, and a `GET` to the
-notification API with the header `Authorization: Bearer <token>`. The banner and the modal also send
-cookies to an API on another origin. The icon and the list send them only to the page's own origin.
+For an API that gets the ID token, a component makes two requests: a `GET` for the token, with the
+user's cookies, and a `GET` to the notification API with the header `Authorization: Bearer <token>`.
+
+**Another origin.** The ID token goes only to the page's own origin, unless the page allows others:
+
+```html
+<notification-list
+    notification-api-url="https://api.example.edu/notifications"
+    token-origins="https://api.example.edu https://api.example.edu:8443"
+></notification-list>
+```
+
+Each entry is an exact `https` origin, as `location.origin` writes it: with the port if it isn't the
+standard one, and without a path, a final slash or a wildcard. Other entries are ignored, with a message
+in the console. An API on an origin that isn't in the list is asked without a token. No API on
+another origin gets cookies.
 
 The components don't dispatch events. A failed request is logged with `console.error`.
 
@@ -62,7 +76,8 @@ nothing without notifications, or when the request fails.
 | `notification-icon-size` | `1x` | `xs`, `sm`, `lg`, or `1x` to `10x` |
 
 With `dismissible` a person can dismiss an alert, and it stays away for them until they close the tab. A
-new notification still shows. The dismissal is kept in the session storage under the user name, by the
+new notification still shows. The dismissal is kept in the session storage under the user name in the ID
+token (for everyone who uses the tab, if the API gets no token), by the
 `id` of the notification, or by its title and body if it has none. The button is named after the alert
 in English, Spanish or French, by the `lang` of the page. After a dismissal the focus goes to the button
 of the next alert, else of the one before, else to the banner itself. Leave the attribute off for an urgent banner that has to stay visible.
@@ -183,7 +198,9 @@ A portlet definition for version 1 works with version 2. Its script for Vue can 
 * **Banner.** `notification-variant`, `notification-icon`, `notification-icon-size`, `refresh` and the
   custom properties weren't in a release before. `notification-variant` now has an effect for the
   Bootstrap variants.
-* **Requests.** In debug mode no `Authorization` header is sent; it was `Bearer null`. The icon no
+* **Requests.** An API on another origin gets the ID token only if `token-origins` lists its origin, and it
+  gets no cookies. In debug mode no `Authorization` header is sent; it was `Bearer null`. The icon no
   longer repeats a failed request.
 * **Browsers.** Internet Explorer and the old Edge are no longer supported. The build is for browsers
-  with ES2022 and `<dialog>`: Chrome and Edge from 104, Firefox from 98, and Safari from 16.4.
+  with ES2022 and `<dialog>`: Chrome and Edge from 119, Firefox from 111, and Safari from
+  16.4. These also drop the ID token when an API redirects to another origin.

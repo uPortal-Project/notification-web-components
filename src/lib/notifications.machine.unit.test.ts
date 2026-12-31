@@ -11,7 +11,7 @@ const REQUEST: NotificationRequest = {
     notificationApiUrl: '/notifications',
     userInfoApiUrl: '/userinfo',
     debug: false,
-    credentials: 'same-origin',
+    tokenOrigins: '',
 };
 
 type Answer = () => Promise<readonly Notification[]>;

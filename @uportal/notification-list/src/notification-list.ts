@@ -47,6 +47,7 @@ function parseColors(colorMap: string): Readonly<Record<string, unknown>> {
 export class NotificationList extends LitElement {
     static override properties: PropertyDeclarations = {
         debug: flagProperty('debug'),
+        tokenOrigins: textProperty('token-origins', ''),
         oidcUrl: textProperty('oidc-url', '/uPortal/api/v5-1/userinfo'),
         notificationApiUrl: textProperty(
             'notification-api-url',
@@ -219,6 +220,7 @@ export class NotificationList extends LitElement {
     ];
 
     declare debug: boolean;
+    declare tokenOrigins: string;
     declare oidcUrl: string;
     declare notificationApiUrl: string;
     declare colorMap: string;
@@ -243,6 +245,7 @@ export class NotificationList extends LitElement {
     constructor() {
         super();
         this.debug = false;
+        this.tokenOrigins = '';
         this.oidcUrl = '/uPortal/api/v5-1/userinfo';
         this.notificationApiUrl = '/NotificationPortlet/api/v2/notifications';
         this.colorMap = '{}';
@@ -253,7 +256,7 @@ export class NotificationList extends LitElement {
             notificationApiUrl: this.notificationApiUrl,
             userInfoApiUrl: this.oidcUrl,
             debug: this.debug,
-            credentials: 'same-origin',
+            tokenOrigins: this.tokenOrigins,
         };
     }
 

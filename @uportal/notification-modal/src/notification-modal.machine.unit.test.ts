@@ -7,7 +7,7 @@ const REQUEST: NotificationRequest = {
     notificationApiUrl: '/notifications',
     userInfoApiUrl: '/userinfo',
     debug: false,
-    credentials: 'include',
+    tokenOrigins: '',
 };
 const NEWS: Notification = { id: 'news' };
 const QUESTION: Notification = { id: 'question', availableActions: [{ label: 'Yes' }] };

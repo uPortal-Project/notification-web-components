@@ -1,3 +1,5 @@
+import { mayReceiveToken } from './token-origins';
+
 /** The part of a notification that the components read. Any of it can be missing or null. */
 export interface Notification {
     /** A string in the portal's API; other sources can have numbers. */
@@ -29,8 +31,8 @@ export interface NotificationRequest {
     readonly userInfoApiUrl: string;
     /** Asks without an ID token, for a page without a portal. */
     readonly debug: boolean;
-    /** `include` also sends cookies to an API on another origin. */
-    readonly credentials: RequestCredentials;
+    /** Other origins that may get the ID token, see token-origins.ts. */
+    readonly tokenOrigins: string;
 }
 
 const JWT = /^[\w-]+(?:\.[\w-]*){2,}$/;
@@ -67,7 +69,7 @@ export class NotAuthorizedError extends Error {
 }
 
 export interface FetchedNotifications {
-    /** The user name in the ID token, or nothing in debug mode. */
+    /** The user name in the ID token, or nothing without one. */
     readonly user: string;
     readonly notifications: readonly Notification[];
 }
@@ -85,27 +87,31 @@ function subject(token: string): string {
     }
 }
 
-/** Gets an ID token from the portal, and the user's notifications with it. */
+/**
+ * Gets the user's notifications, with an ID token from the portal if the API may have it. An API on
+ * another origin gets no cookies.
+ */
 export async function fetchNotifications(
     request: NotificationRequest,
     signal: AbortSignal,
 ): Promise<FetchedNotifications> {
+    // Resolved once: the base of the page can change while the token loads, and then a relative
+    // address would lead somewhere that was not checked
+    const url = new URL(withFilter(request.notificationApiUrl, request.filter), document.baseURI)
+        .href;
+    const headers: Record<string, string> = { Accept: 'application/json' };
     let user = '';
-    const headers: Record<string, string> = {
-        Accept: 'application/json',
-        'Content-Type': 'application/jwt',
-    };
-    if (!request.debug) {
+    if (!request.debug && mayReceiveToken(url, request.tokenOrigins)) {
         try {
             const token = await idToken(request.userInfoApiUrl, signal);
             headers['Authorization'] = `Bearer ${token}`;
+            headers['Content-Type'] = 'application/jwt';
             user = subject(token);
         } catch (error) {
             throw new NotAuthorizedError('No ID token', { cause: error });
         }
     }
-    const url = withFilter(request.notificationApiUrl, request.filter);
-    const response = await fetch(url, { headers, credentials: request.credentials, signal });
+    const response = await fetch(url, { headers, credentials: 'same-origin', signal });
     if (!response.ok) {
         throw new Error(`${url} answered ${response.status}`);
     }

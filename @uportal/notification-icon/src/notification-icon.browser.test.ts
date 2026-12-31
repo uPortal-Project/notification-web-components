@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { axeViolations } from '../../../src/test-support/axe';
-import { FetchStub, json, NOTIFICATIONS, USER_INFO } from '../../../src/test-support/fetch-stub';
+import {
+    FetchStub,
+    json,
+    NOTIFICATIONS,
+    TOKEN,
+    USER_INFO,
+} from '../../../src/test-support/fetch-stub';
 import { cleanupFixtures, fixture } from '../../../src/test-support/fixture';
 import { find, findAll, textOf } from '../../../src/test-support/shadow';
 import './notification-icon';
@@ -249,9 +255,21 @@ describe('notification-icon', () => {
         });
     });
 
-    it('sends cookies only to its own origin', async () => {
-        await bell([]);
-        expect(server.requests.at(-1)?.init.credentials).toBe('same-origin');
+    it('gives the ID token to another origin only if the page allows it', async () => {
+        const url = 'https://api.example.edu/notifications';
+        server.on(url, () => json([]));
+        const element = await fixture<NotificationIcon>(
+            `<notification-icon notification-api-url="${url}"></notification-icon>`,
+        );
+        await vi.waitFor(() => {
+            expect(server.urls).toEqual([url]);
+        });
+        expect(server.requests[0]?.init.headers).not.toHaveProperty('Authorization');
+        element.setAttribute('token-origins', 'https://api.example.edu');
+        await vi.waitFor(() => {
+            expect(server.urls).toEqual([url, USER_INFO, url]);
+        });
+        expect(server.requests[2]?.init.headers).toHaveProperty('Authorization', `Bearer ${TOKEN}`);
     });
 
     it('keeps its panel in the window', async () => {

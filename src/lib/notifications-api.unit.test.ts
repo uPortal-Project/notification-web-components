@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { FetchStub, json, NOTIFICATIONS, TOKEN, USER_INFO } from '../test-support/fetch-stub';
 import {
     fetchNotifications,
@@ -12,24 +12,30 @@ const REQUEST: NotificationRequest = {
     notificationApiUrl: NOTIFICATIONS,
     userInfoApiUrl: USER_INFO,
     debug: false,
-    credentials: 'same-origin',
+    tokenOrigins: '',
 };
 
 function load(request: Partial<NotificationRequest> = {}) {
     return fetchNotifications({ ...REQUEST, ...request }, new AbortController().signal);
 }
 
+beforeEach(() => {
+    vi.stubGlobal('window', { origin: 'https://portal.test' });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:https://portal.test/1');
+    vi.stubGlobal('document', { baseURI: 'https://portal.test/uPortal/' });
+});
+
 describe('fetchNotifications', () => {
     it('sends the ID token of the portal to the notification API', async () => {
         const server = new FetchStub().on(NOTIFICATIONS, () => json([{ id: 'a' }]));
-        expect(await load({ credentials: 'include' })).toEqual({
+        expect(await load()).toEqual({
             user: '',
             notifications: [{ id: 'a' }],
         });
         expect(server.urls).toEqual([USER_INFO, NOTIFICATIONS]);
         expect(server.requests[0]?.init.credentials).toBe('include');
         expect(server.requests[1]?.init).toMatchObject({
-            credentials: 'include',
+            credentials: 'same-origin',
             headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/jwt' },
         });
     });
@@ -50,6 +56,53 @@ describe('fetchNotifications', () => {
         await load({ debug: true });
         expect(server.urls).toEqual([NOTIFICATIONS]);
         expect(server.requests[0]?.init.headers).not.toHaveProperty('Authorization');
+    });
+
+    it('asks another origin without a token, cookies or a header that needs a preflight', async () => {
+        const url = 'https://api.example.edu/notifications';
+        const server = new FetchStub().on(url, () => json([{ id: 'a' }]));
+        expect(await load({ notificationApiUrl: url })).toEqual({
+            user: '',
+            notifications: [{ id: 'a' }],
+        });
+        expect(server.requests).toEqual([
+            {
+                url,
+                address: url,
+                init: {
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json' },
+                    signal: expect.any(AbortSignal) as unknown,
+                },
+            },
+        ]);
+    });
+
+    it('keeps to the address it checked when the base of the page changes', async () => {
+        const server = new FetchStub().on(USER_INFO, () => {
+            vi.stubGlobal('document', { baseURI: 'https://cdn.example.org/' });
+            return new Response(TOKEN);
+        });
+        await load();
+        expect(server.requests[1]?.address).toBe(`https://portal.test${NOTIFICATIONS}`);
+        expect(server.requests[1]?.init.headers).toHaveProperty('Authorization');
+    });
+
+    it('fails for an address that is none', async () => {
+        const server = new FetchStub();
+        await expect(load({ notificationApiUrl: 'https://' })).rejects.toThrow(TypeError);
+        expect(server.urls).toEqual([]);
+    });
+
+    it('sends the token to another origin that the page allows', async () => {
+        const url = 'https://api.example.edu/notifications';
+        const server = new FetchStub().on(url, () => json([]));
+        await load({ notificationApiUrl: url, tokenOrigins: 'https://api.example.edu' });
+        expect(server.urls).toEqual([USER_INFO, url]);
+        expect(server.requests[1]?.init).toMatchObject({
+            credentials: 'same-origin',
+            headers: { Authorization: `Bearer ${TOKEN}` },
+        });
     });
 
     it('adds the filter to the query string', async () => {

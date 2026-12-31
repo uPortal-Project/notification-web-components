@@ -22,6 +22,7 @@ import { needsAnswer, notificationModalMachine } from './notification-modal.mach
 export class NotificationModal extends LitElement {
     static override properties: PropertyDeclarations = {
         debug: flagProperty('debug'),
+        tokenOrigins: textProperty('token-origins', ''),
         userInfoApiUrl: textProperty('user-info-api-url', '/uPortal/api/v5-1/userinfo'),
         notificationApiUrl: textProperty(
             'notification-api-url',
@@ -122,6 +123,7 @@ export class NotificationModal extends LitElement {
     ];
 
     declare debug: boolean;
+    declare tokenOrigins: string;
     declare userInfoApiUrl: string;
     declare notificationApiUrl: string;
     declare filter: string;
@@ -146,6 +148,7 @@ export class NotificationModal extends LitElement {
     constructor() {
         super();
         this.debug = false;
+        this.tokenOrigins = '';
         this.userInfoApiUrl = '/uPortal/api/v5-1/userinfo';
         this.notificationApiUrl = '/NotificationPortlet/api/v2/notifications';
         this.filter = '';
@@ -157,7 +160,7 @@ export class NotificationModal extends LitElement {
             filter: this.filter,
             userInfoApiUrl: this.userInfoApiUrl,
             debug: this.debug,
-            credentials: 'include',
+            tokenOrigins: this.tokenOrigins,
         };
     }
 

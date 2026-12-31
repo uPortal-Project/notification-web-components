@@ -2,7 +2,10 @@ import { vi } from 'vite-plus/test';
 
 /** One request a stubbed fetch received. */
 export interface RecordedRequest {
+    /** Without the origin, if it is the one of the page. */
     readonly url: string;
+    /** The address exactly as fetch got it. */
+    readonly address: string;
     readonly init: RequestInit;
 }
 
@@ -29,10 +32,13 @@ export class FetchStub {
     ]);
 
     constructor() {
+        // The origin of the page, whose addresses are recorded without it
+        const { origin } = window;
         vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
             init.signal?.throwIfAborted();
-            this.requests.push({ url, init });
-            const path = url.split('?')[0] ?? '';
+            const local = url.startsWith(`${origin}/`) ? url.slice(origin.length) : url;
+            this.requests.push({ url: local, address: url, init });
+            const path = local.split('?')[0] ?? '';
             const respond = this.#routes.get(path) ?? (() => new Response('', { status: 404 }));
             return respond();
         });
