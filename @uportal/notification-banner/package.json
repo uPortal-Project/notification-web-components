@@ -1,68 +1,22 @@
 {
-    "name": "@uportal/notification-banner",
-    "version": "1.0.2",
-    "publishConfig": {
-        "access": "public"
-    },
-    "repository": {
-        "type": "git",
-        "url": "git+https://github.com/uPortal-contrib/notification-web-components.git"
-    },
-    "bugs": {
-        "url": "https://github.com/uPortal-contrib/notification-web-components/issues"
-    },
-    "homepage": "https://github.com/uPortal-contrib/notification-web-components#readme",
-    "main": "dist/notification-banner.js",
-    "source": "src/components/NotificationBanner.vue",
-    "scripts": {
-        "serve": "vue-cli-service serve",
-        "prebuild": "babel node_modules/@vue/web-component-wrapper/dist/vue-wc-wrapper.js -o node_modules/@vue/web-component-wrapper/dist/vue-wc-wrapper.js",
-        "build": "vue-cli-service build --target wc --name notification-banner 'src/components/NotificationBanner.vue'",
-        "lint": "vue-cli-service lint"
-    },
-    "dependencies": {
-        "@fortawesome/fontawesome-svg-core": "^1.2.6",
-        "@fortawesome/free-solid-svg-icons": "^5.4.1",
-        "@fortawesome/vue-fontawesome": "^0.1.1",
-        "@uportal/open-id-connect": "^1.14.1",
-        "axios": "^0.19.0",
-        "bootstrap-vue": "^2.0.0-rc.11",
-        "vue": "2.6.11"
-    },
-    "devDependencies": {
-        "@babel/cli": "^7.2.0",
-        "@babel/core": "^7.2.0",
-        "@babel/plugin-transform-runtime": "^7.2.0",
-        "@babel/preset-env": "^7.2.0",
-        "@vue/cli-plugin-babel": "^3.2.0",
-        "@vue/cli-plugin-eslint": "^3.2.0",
-        "@vue/cli-service": "^3.2.0",
-        "node-sass": "4.13.0",
-        "sass-loader": "^8.0.0",
-        "vue-template-compiler": "2.6.11"
-    },
-    "eslintConfig": {
-        "root": true,
-        "env": {
-            "node": true
-        },
-        "extends": [
-            "plugin:vue/essential",
-            "eslint:recommended"
-        ],
-        "rules": {},
-        "parserOptions": {
-            "parser": "babel-eslint"
-        }
-    },
-    "postcss": {
-        "plugins": {
-            "autoprefixer": {}
-        }
-    },
-    "browserslist": [
-        "> 1%",
-        "last 2 versions",
-        "not ie <= 8"
-    ]
+  "name": "@uportal/notification-banner",
+  "version": "2.0.0-alpha.0",
+  "description": "Shows notifications as banners on a uPortal page",
+  "homepage": "https://github.com/uPortal-Project/notification-web-components#readme",
+  "bugs": {
+    "url": "https://github.com/uPortal-Project/notification-web-components/issues"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/uPortal-Project/notification-web-components.git",
+    "directory": "@uportal/notification-banner"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "dist/notification-banner.js",
+  "publishConfig": {
+    "access": "public"
+  }
 }

@@ -4,7 +4,6 @@
 # Visual Studio Code - https://code.visualstudio.com/
 .settings/
 .vscode/
-tsconfig.json
 jsconfig.json
 
 ### Intellij+all ###
@@ -205,7 +204,7 @@ $RECYCLE.BIN/
 yarn.lock
 .env.*
 @uportal/*/dist
-@uportal/*/cjs
-@uportal/*/esm
-@uportal/*/umd
 @uportal/*/build
+.legacy
+playwright-report
+test-results
