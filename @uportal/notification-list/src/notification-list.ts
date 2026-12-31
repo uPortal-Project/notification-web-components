@@ -288,7 +288,7 @@ export class NotificationList extends LitElement {
                     this.#item(
                         notification,
                         index,
-                        highlighted !== '' && notification.id === highlighted,
+                        highlighted !== '' && String(notification.id) === highlighted,
                     ),
                 )}
                 <div class="message" part="message" role="status">

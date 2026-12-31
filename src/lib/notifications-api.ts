@@ -1,6 +1,7 @@
 /** The part of a notification that the components read. Any of it can be missing or null. */
 export interface Notification {
-    readonly id?: string | null;
+    /** A string in the portal's API; other sources can have numbers. */
+    readonly id?: string | number | null;
     readonly title?: string | null;
     /** HTML, see clean-html.ts. */
     readonly body?: string | null;
@@ -65,18 +66,40 @@ export class NotAuthorizedError extends Error {
     override readonly name = 'NotAuthorizedError';
 }
 
+export interface FetchedNotifications {
+    /** The user name in the ID token, or nothing in debug mode. */
+    readonly user: string;
+    readonly notifications: readonly Notification[];
+}
+
+/** The subject of an ID token, to tell people apart. The API is what checks the token. */
+function subject(token: string): string {
+    try {
+        const payload = token.split('.')[1] ?? '';
+        const claims: unknown = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/')));
+        return typeof claims === 'object' && claims !== null && 'sub' in claims
+            ? String(claims.sub)
+            : '';
+    } catch {
+        return '';
+    }
+}
+
 /** Gets an ID token from the portal, and the user's notifications with it. */
 export async function fetchNotifications(
     request: NotificationRequest,
     signal: AbortSignal,
-): Promise<readonly Notification[]> {
+): Promise<FetchedNotifications> {
+    let user = '';
     const headers: Record<string, string> = {
         Accept: 'application/json',
         'Content-Type': 'application/jwt',
     };
     if (!request.debug) {
         try {
-            headers['Authorization'] = `Bearer ${await idToken(request.userInfoApiUrl, signal)}`;
+            const token = await idToken(request.userInfoApiUrl, signal);
+            headers['Authorization'] = `Bearer ${token}`;
+            user = subject(token);
         } catch (error) {
             throw new NotAuthorizedError('No ID token', { cause: error });
         }
@@ -90,7 +113,7 @@ export async function fetchNotifications(
     if (!isNotifications(body)) {
         throw new Error(`${url} did not answer with a list of notifications`);
     }
-    return body;
+    return { user, notifications: body };
 }
 
 /** Whether the user has read it. A notification without the attribute counts as read. */

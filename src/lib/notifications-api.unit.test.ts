@@ -22,13 +22,27 @@ function load(request: Partial<NotificationRequest> = {}) {
 describe('fetchNotifications', () => {
     it('sends the ID token of the portal to the notification API', async () => {
         const server = new FetchStub().on(NOTIFICATIONS, () => json([{ id: 'a' }]));
-        expect(await load({ credentials: 'include' })).toEqual([{ id: 'a' }]);
+        expect(await load({ credentials: 'include' })).toEqual({
+            user: '',
+            notifications: [{ id: 'a' }],
+        });
         expect(server.urls).toEqual([USER_INFO, NOTIFICATIONS]);
         expect(server.requests[0]?.init.credentials).toBe('include');
         expect(server.requests[1]?.init).toMatchObject({
             credentials: 'include',
             headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/jwt' },
         });
+    });
+
+    it.each([
+        ['{"sub":"pat"}', 'pat'],
+        ['{"sub":"????>>>>"}', '????>>>>'],
+        ['{}', ''],
+        ['null', ''],
+    ])('reads the user from the token %s', async (claims, user) => {
+        const payload = btoa(claims).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+        new FetchStub().on(USER_INFO, () => new Response(`header.${payload}.signature`));
+        expect((await load()).user).toBe(user);
     });
 
     it('sends no token in debug mode', async () => {

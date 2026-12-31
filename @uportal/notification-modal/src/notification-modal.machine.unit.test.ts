@@ -20,7 +20,7 @@ function start(answer: () => Promise<readonly Notification[]>) {
             actors: {
                 fetchNotifications: fromPromise(({ input }: { input: NotificationRequest }) => {
                     requested.push(input);
-                    return answer();
+                    return answer().then((notifications) => ({ user: 'pat', notifications }));
                 }),
             },
             actions: {

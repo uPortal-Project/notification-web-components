@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { SnapshotFrom } from 'xstate';
 import {
     NotAuthorizedError,
+    type FetchedNotifications,
     type Notification,
     type NotificationRequest,
 } from '../../../src/lib/notifications-api';
@@ -35,8 +36,8 @@ const NEWS: readonly Notification[] = [{ id: 'a', title: 'News' }];
 
 /** The events the traversal tries. The outcomes of the request are replayed as responses. */
 const EVENTS = [
-    { type: 'xstate.done.actor.fetchNotifications', output: NEWS },
-    { type: 'xstate.done.actor.fetchNotifications', output: [] },
+    { type: 'xstate.done.actor.fetchNotifications', output: { user: '', notifications: NEWS } },
+    { type: 'xstate.done.actor.fetchNotifications', output: { user: '', notifications: [] } },
     { type: 'xstate.error.actor.fetchNotifications', error: new Error('500') },
     { type: 'xstate.error.actor.fetchNotifications', error: new NotAuthorizedError('No token') },
     { type: 'request.changed', request: { ...FIRST, notificationApiUrl: '/second' } },
@@ -84,7 +85,10 @@ async function replay(element: NotificationList, portal: Portal, event: Notifica
         await element.updateComplete;
         return;
     }
-    const { output, error } = event as unknown as { output?: unknown; error?: Error };
+    const { output, error } = event as unknown as {
+        output?: FetchedNotifications;
+        error?: Error;
+    };
     if (error instanceof NotAuthorizedError) {
         await portal.answer(isUserInfo, new Response('', { status: 401 }));
         return;
@@ -92,7 +96,7 @@ async function replay(element: NotificationList, portal: Portal, event: Notifica
     await portal.answer(isUserInfo, new Response(TOKEN));
     await portal.answer(
         (url) => !isUserInfo(url),
-        error === undefined ? json(output) : new Response('', { status: 500 }),
+        error === undefined ? json(output?.notifications) : new Response('', { status: 500 }),
     );
 }
 

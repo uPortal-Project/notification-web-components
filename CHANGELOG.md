@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 -   Every component has parts for `::part()`, and `notification-modal` has custom properties
 -   `notification-banner` has the attributes `notification-variant`, `notification-icon`, `notification-icon-size` and `refresh`, and custom properties
+-   `notification-banner` has the attribute `dismissible`, which lets a person dismiss each alert
 -   `notification-list` says when it couldn't load the notifications
 -   Better keyboard support, focus handling and names for assistive technology
 

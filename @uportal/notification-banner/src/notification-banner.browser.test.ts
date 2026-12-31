@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { userEvent } from 'vite-plus/test/browser';
 import { axeViolations } from '../../../src/test-support/axe';
 import { FetchStub, json, NOTIFICATIONS, USER_INFO } from '../../../src/test-support/fetch-stub';
 import { cleanupFixtures, fixture } from '../../../src/test-support/fixture';
@@ -19,6 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanupFixtures();
+    sessionStorage.clear();
     vi.restoreAllMocks();
 });
 
@@ -149,6 +151,93 @@ describe('notification-banner', () => {
     it('sends cookies to an API on another origin', async () => {
         await banner();
         expect(server.requests.at(-1)?.init.credentials).toBe('include');
+    });
+
+    it('has no dismiss button unless the page asks for one', async () => {
+        const element = await banner();
+        expect(findAll(element, 'button, [role="status"], [tabindex]')).toEqual([]);
+        element.dismissible = true;
+        await element.updateComplete;
+        expect(findAll(element, 'button')).toHaveLength(2);
+        element.setAttribute('dismissible', 'false');
+        await element.updateComplete;
+        expect(findAll(element, 'button')).toEqual([]);
+    });
+
+    it('dismisses with the keyboard, says so, and moves the focus on', async () => {
+        const element = await banner('dismissible');
+        expect(findAll(element, 'button').map((button) => button.ariaLabel)).toEqual([
+            'Dismiss: Snow <day>',
+            'Dismiss: Without a body',
+        ]);
+        expect(await axeViolations(element)).toEqual([]);
+        const second = findAll(element, '.alert')[1];
+        find(element, 'button').focus();
+        await userEvent.keyboard('{Enter}');
+        await vi.waitFor(() => {
+            expect(textOf(find(element, '[role="status"]'))).toBe('Dismissed: Snow <day>');
+        });
+        // The same alert as before, so that it isn't announced again
+        expect(findAll(element, '.alert')).toEqual([second]);
+        expect(element.shadowRoot?.activeElement).toBe(find(element, 'button'));
+        await userEvent.keyboard('{Enter}');
+        await vi.waitFor(() => {
+            expect(findAll(element, '.alert')).toEqual([]);
+            expect(element.shadowRoot?.activeElement).toBe(find(element, '.notification-banner'));
+        });
+        expect(await axeViolations(element)).toEqual([]);
+    });
+
+    it('names what has no title, and announces the same text again', async () => {
+        server.on(NOTIFICATIONS, () => json([{ body: 'One' }, { body: 'Two' }]));
+        const element = await banner('dismissible');
+        const status = find(element, '[role="status"]');
+        expect(findAll(element, 'button').map((button) => button.ariaLabel)).toEqual([
+            'Dismiss',
+            'Dismiss',
+        ]);
+        await userEvent.click(find(element, 'button'));
+        await element.updateComplete;
+        const announced = status.firstElementChild;
+        expect(textOf(announced)).toBe('Dismissed');
+        await userEvent.click(find(element, 'button'));
+        await element.updateComplete;
+        expect(textOf(status)).toBe('Dismissed');
+        expect(status.firstElementChild).not.toBe(announced);
+    });
+
+    it('moves the focus back from the last alert', async () => {
+        const element = await banner('dismissible');
+        await userEvent.click(find(element, '.alert:nth-of-type(2) button'));
+        await vi.waitFor(() => {
+            expect(element.shadowRoot?.activeElement?.ariaLabel).toBe('Dismiss: Snow <day>');
+        });
+    });
+
+    it('remembers what a person dismissed, and shows what is new', async () => {
+        const first = await banner('dismissible');
+        await userEvent.click(find(first, 'button'));
+        cleanupFixtures();
+        server.on(NOTIFICATIONS, () => json([...NEWS, { id: 'new', title: 'New' }]));
+        const next = await banner('dismissible');
+        expect(findAll(next, 'h4').map(textOf)).toEqual(['Without a body', 'New']);
+        // Without the attribute, everything is there
+        next.dismissible = false;
+        await next.updateComplete;
+        expect(findAll(next, '.alert')).toHaveLength(3);
+        cleanupFixtures();
+        server.on(USER_INFO, () => new Response(`header.${btoa('{"sub":"sammy"}')}.signature`));
+        server.on(NOTIFICATIONS, () => json(NEWS));
+        expect(findAll(await banner('dismissible'), 'h4')).toHaveLength(2);
+    });
+
+    it.each([
+        ['es-MX', 'Descartar: Snow <day>'],
+        ['fr', 'Ignorer : Snow <day>'],
+        ['de', 'Dismiss: Snow <day>'],
+    ])('names the button in the language of the page (%s)', async (lang, name) => {
+        const element = await banner(`dismissible lang="${lang}"`);
+        expect(find(element, 'button').ariaLabel).toBe(name);
     });
 
     it('logs a failure and shows nothing', async () => {

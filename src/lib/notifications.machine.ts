@@ -2,6 +2,7 @@ import { assertEvent, assign, fromCallback, fromPromise, setup } from 'xstate';
 import {
     fetchNotifications,
     NotAuthorizedError,
+    type FetchedNotifications,
     type Notification,
     type NotificationRequest,
 } from './notifications-api';
@@ -15,6 +16,8 @@ export interface NotificationsInput {
 interface NotificationsContext {
     readonly request: NotificationRequest;
     readonly refreshMs: number;
+    /** Whose notifications they are, see FetchedNotifications. */
+    readonly user: string;
     readonly notifications: readonly Notification[];
 }
 
@@ -42,7 +45,7 @@ export const notificationsMachine = setup({
         events: NotificationsEvent;
     },
     actors: {
-        fetchNotifications: fromPromise<readonly Notification[], NotificationRequest>(
+        fetchNotifications: fromPromise<FetchedNotifications, NotificationRequest>(
             ({ input, signal }) => fetchNotifications(input, signal),
         ),
         // An actor and not an `after` transition: one that ActorController restores after the
@@ -73,6 +76,7 @@ export const notificationsMachine = setup({
     context: ({ input }) => ({
         request: input.request,
         refreshMs: input.refreshMs ?? 0,
+        user: '',
         notifications: [],
     }),
     initial: 'loading',
@@ -98,7 +102,7 @@ export const notificationsMachine = setup({
                 input: ({ context }) => context.request,
                 onDone: {
                     target: 'settled.ready',
-                    actions: assign({ notifications: ({ event }) => event.output }),
+                    actions: assign(({ event }) => event.output),
                 },
                 onError: [
                     {

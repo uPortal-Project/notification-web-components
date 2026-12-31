@@ -1,5 +1,7 @@
 import { css, html, LitElement, nothing, type PropertyDeclarations } from 'lit';
 import type { SVGTemplateResult, TemplateResult } from 'lit';
+import { keyed } from 'lit/directives/keyed.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { infoIcon, warningIcon } from '../../../src/lib/icons';
 import type { Notification, NotificationRequest } from '../../../src/lib/notifications-api';
 import { notificationsMachine } from '../../../src/lib/notifications.machine';
@@ -7,6 +9,9 @@ import { flagProperty, textProperty } from '../../../src/lib/properties';
 import { notificationHtml } from '../../../src/lib/notification-html';
 import { sharedStyles } from '../../../src/lib/shared-styles';
 import { ActorController } from '../../../src/state/actor-controller';
+import { dismissalKey, sessionDismissals, type DismissalStore } from './dismissals';
+import { dismissalsMachine } from './dismissals.machine';
+import { bannerText } from './messages';
 
 const VARIANTS = new Set([
     'info',
@@ -46,6 +51,7 @@ export class NotificationBanner extends LitElement {
         ),
         filter: textProperty('filter', ''),
         refresh: textProperty('refresh', '0'),
+        dismissible: flagProperty('dismissible'),
         notificationVariant: textProperty('notification-variant', 'info'),
         notificationIcon: textProperty('notification-icon', 'info'),
         notificationIconSize: textProperty('notification-icon-size', '1x'),
@@ -132,6 +138,29 @@ export class NotificationBanner extends LitElement {
                 margin-block-start: 0;
             }
 
+            /* Focused only when the last alert is gone */
+            .notification-banner:focus {
+                outline: none;
+            }
+
+            .dismissible {
+                padding-inline-end: 3.5rem;
+            }
+
+            .dismiss {
+                position: absolute;
+                inset-block-start: 0.5rem;
+                inset-inline-end: 0.5rem;
+                inline-size: 28px;
+                block-size: 28px;
+                padding: 0;
+                border: 0;
+                font-size: 24px;
+                line-height: 1;
+                background: transparent;
+                color: inherit;
+            }
+
             svg {
                 display: inline-block;
                 block-size: calc(2rem * var(--icon-scale));
@@ -147,6 +176,7 @@ export class NotificationBanner extends LitElement {
     declare notificationApiUrl: string;
     declare filter: string;
     declare refresh: string;
+    declare dismissible: boolean;
     declare notificationVariant: string;
     declare notificationIcon: string;
     declare notificationIconSize: string;
@@ -156,8 +186,19 @@ export class NotificationBanner extends LitElement {
             this.#requested = JSON.stringify(this.#input);
             return this.#input;
         },
-        selector: ({ context }) => context.notifications,
+        selector: ({ context }) => context,
+        compare: (previous, next) => previous.notifications === next.notifications,
     });
+
+    /** Where dismissals are kept; tests replace it before the element connects. */
+    dismissals: DismissalStore = sessionDismissals;
+
+    readonly #shown = new ActorController(this, dismissalsMachine, {
+        input: () => ({ store: this.dismissals }),
+    });
+
+    /** The answer of the API that the dismissals were last applied to. */
+    #loaded: readonly Notification[] | undefined;
 
     /** What the notifications were last asked for with. */
     #requested = '';
@@ -169,6 +210,7 @@ export class NotificationBanner extends LitElement {
         this.notificationApiUrl = '/NotificationPortlet/api/v2/notifications';
         this.filter = '';
         this.refresh = '0';
+        this.dismissible = false;
         this.notificationVariant = 'info';
         this.notificationIcon = 'info';
         this.notificationIconSize = '1x';
@@ -195,25 +237,87 @@ export class NotificationBanner extends LitElement {
             this.#requested = requested;
             this.#notifications.send({ type: 'request.changed', ...this.#input });
         }
+        const { user, notifications } = this.#notifications.selected;
+        if (notifications !== this.#loaded) {
+            this.#loaded = notifications;
+            this.#shown.send({ type: 'loaded', user, notifications });
+        }
     }
 
     protected override render(): TemplateResult {
-        return html`<div class="notification-banner">
-            ${this.#notifications.selected.map((notification) => this.#alert(notification))}
+        if (!this.dismissible) {
+            return html`<div class="notification-banner">
+                ${this.#notifications.selected.notifications.map((notification) =>
+                    this.#alert(notification),
+                )}
+            </div>`;
+        }
+        const { shown, last } = this.#shown.snapshot.context;
+        // Keyed, so that the alerts below a dismissed one stay and are not announced again
+        const counts = new Map<string, number>();
+        const key = (notification: Notification): string => {
+            const dismissal = dismissalKey(notification);
+            const count = (counts.get(dismissal) ?? 0) + 1;
+            counts.set(dismissal, count);
+            return `${count} ${dismissal}`;
+        };
+        return html`<div class="notification-banner" tabindex="-1">
+            ${repeat(shown, key, (notification) => this.#alert(notification))}
+            <div class="visually-hidden" role="status">
+                ${
+                    last === undefined
+                        ? nothing
+                        : // Keyed: a screen reader announces the same text again only from a new node
+                          keyed(
+                              last,
+                              html`<span>${bannerText(this, 'dismissed', last.title)}</span>`,
+                          )
+                }
+            </div>
         </div>`;
     }
 
-    #alert({ title, body }: Notification): TemplateResult {
+    #alert(notification: Notification): TemplateResult {
+        const { title, body } = notification;
         const variant = VARIANTS.has(this.notificationVariant)
             ? this.notificationVariant
             : 'custom';
         const scale = iconScale(this.notificationIconSize);
-        return html`<div class="alert alert-${variant}" part="alert" role="alert">
+        return html`<div
+            class="alert alert-${variant}${this.dismissible ? ' dismissible' : ''}"
+            part="alert"
+            role="alert"
+        >
             <h4 part="heading" style="--icon-scale: ${scale}">
                 ${ICONS[this.notificationIcon] ?? nothing} ${title}
             </h4>
             <span part="body">${body ? notificationHtml(body) : nothing}</span>
+            ${this.dismissible ? this.#dismissButton(notification) : nothing}
         </div>`;
+    }
+
+    #dismissButton(notification: Notification): TemplateResult {
+        return html`<button
+            type="button"
+            class="dismiss"
+            part="dismiss"
+            aria-label=${bannerText(this, 'dismiss', notification.title)}
+            @click=${() => this.#dismiss(notification)}
+        >
+            <span aria-hidden="true">&times;</span>
+        </button>`;
+    }
+
+    /** Dismisses it, and moves the focus to the button that takes its place, if there is one. */
+    async #dismiss(notification: Notification): Promise<void> {
+        const index = this.#shown.snapshot.context.shown.indexOf(notification);
+        this.#shown.send({ type: 'dismiss', key: dismissalKey(notification) });
+        await this.updateComplete;
+        const buttons = this.renderRoot.querySelectorAll<HTMLElement>('.dismiss');
+        const next =
+            buttons[Math.min(index, buttons.length - 1)] ??
+            this.renderRoot.querySelector<HTMLElement>('.notification-banner');
+        next?.focus();
     }
 }
 

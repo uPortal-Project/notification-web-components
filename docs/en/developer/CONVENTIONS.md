@@ -20,7 +20,7 @@ elements in TypeScript, with their states in XState machines.
     `<script defer>`, which can't load an ES module or a chunk that components share
 -   They have their own small stylesheets and don't use Bootstrap, because each script would carry a
     copy, and because they keep the look they had
--   Their texts are in English only, as before. uPortal's components read theirs from the portal's
+-   Their texts are in English only, as before, except those of the banner's dismiss button. uPortal's components read theirs from the portal's
     message API, which has no keys for these
 
 ## Code Style

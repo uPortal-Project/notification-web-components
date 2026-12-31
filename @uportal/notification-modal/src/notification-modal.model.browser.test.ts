@@ -6,7 +6,7 @@ import { getSimplePaths, type StatePath } from '@xstate/graph';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { userEvent } from 'vite-plus/test/browser';
 import type { SnapshotFrom } from 'xstate';
-import type { Notification } from '../../../src/lib/notifications-api';
+import type { FetchedNotifications, Notification } from '../../../src/lib/notifications-api';
 import { axeViolations } from '../../../src/test-support/axe';
 import { FetchStub, json, NOTIFICATIONS, USER_INFO } from '../../../src/test-support/fetch-stub';
 import { cleanupFixtures, fixture } from '../../../src/test-support/fixture';
@@ -32,9 +32,12 @@ const QUESTION: Notification = {
 const DONE = 'xstate.done.actor.fetchNotifications';
 
 const EVENTS = [
-    { type: DONE, output: [NEWS, QUESTION, { ...NEWS, title: 'Last' }] },
-    { type: DONE, output: [QUESTION, NEWS] },
-    { type: DONE, output: [] },
+    {
+        type: DONE,
+        output: { user: '', notifications: [NEWS, QUESTION, { ...NEWS, title: 'Last' }] },
+    },
+    { type: DONE, output: { user: '', notifications: [QUESTION, NEWS] } },
+    { type: DONE, output: { user: '', notifications: [] } },
     { type: 'xstate.error.actor.fetchNotifications', error: new Error('500') },
     { type: 'dismiss' },
     { type: 'answer' },
@@ -54,8 +57,10 @@ async function replay(
     } else if (event.type === 'answer') {
         await userEvent.click(find(element, '.action'));
     } else {
-        const { output } = event as unknown as { output?: unknown };
-        respond(output === undefined ? new Response('', { status: 500 }) : json(output));
+        const { output } = event as unknown as { output?: FetchedNotifications };
+        respond(
+            output === undefined ? new Response('', { status: 500 }) : json(output.notifications),
+        );
     }
 }
 

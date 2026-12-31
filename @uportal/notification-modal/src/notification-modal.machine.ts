@@ -1,6 +1,7 @@
 import { assign, fromPromise, setup } from 'xstate';
 import {
     fetchNotifications,
+    type FetchedNotifications,
     type Notification,
     type NotificationRequest,
 } from '../../../src/lib/notifications-api';
@@ -36,7 +37,7 @@ export const notificationModalMachine = setup({
         events: NotificationModalEvent;
     },
     actors: {
-        fetchNotifications: fromPromise<readonly Notification[], NotificationRequest>(
+        fetchNotifications: fromPromise<FetchedNotifications, NotificationRequest>(
             ({ input, signal }) => fetchNotifications(input, signal),
         ),
     },
@@ -70,7 +71,7 @@ export const notificationModalMachine = setup({
                 input: ({ context }) => context.request,
                 onDone: {
                     target: 'showing',
-                    actions: assign({ queue: ({ event }) => event.output }),
+                    actions: assign({ queue: ({ event }) => event.output.notifications }),
                 },
                 onError: {
                     target: 'done',

@@ -24,7 +24,12 @@ function start(answers: Answer[], refreshMs?: number) {
         actors: {
             fetchNotifications: fromPromise(({ input }: { input: NotificationRequest }) => {
                 requested.push(input);
-                return answers.shift()?.() ?? new Promise(() => undefined);
+                return (
+                    answers
+                        .shift()?.()
+                        .then((notifications) => ({ user: 'pat', notifications })) ??
+                    new Promise(() => undefined)
+                );
             }),
         },
         actions: {
@@ -47,6 +52,7 @@ describe('notificationsMachine', () => {
         expect(actor.getSnapshot().value).toBe('loading');
         const snapshot = await settled(actor);
         expect(snapshot.value).toEqual({ settled: 'ready' });
+        expect(snapshot.context.user).toBe('pat');
         expect(snapshot.context.notifications).toEqual([{ id: 'a' }]);
         expect(requested).toEqual([REQUEST]);
     });

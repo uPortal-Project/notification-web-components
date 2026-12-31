@@ -53,9 +53,16 @@ nothing without notifications, or when the request fails.
 | --- | --- | --- |
 | `filter` | none | A query string for the API, such as `maxPriority=2` |
 | `refresh` | `0` | Milliseconds after an answer until it asks again; `0` asks once |
+| `dismissible` | off | Gives each alert a button that dismisses it |
 | `notification-variant` | `info` | `info`, `primary`, `secondary`, `success`, `danger`, `warning`, `light` or `dark`; any other value takes the colors from the custom properties below |
 | `notification-icon` | `info` | `info` or `exclamation-triangle` |
 | `notification-icon-size` | `1x` | `xs`, `sm`, `lg`, or `1x` to `10x` |
+
+With `dismissible` a person can dismiss an alert, and it stays away for them until they close the tab. A
+new notification still shows. The dismissal is kept in the session storage under the user name, by the
+`id` of the notification, or by its title and body if it has none. The button is named after the alert
+in English, Spanish or French, by the `lang` of the page. After a dismissal the focus goes to the button
+of the next alert, else of the one before, else to the banner itself. Leave the attribute off for an urgent banner that has to stay visible.
 
 | Custom property | Default |
 | --- | --- |
@@ -67,7 +74,7 @@ nothing without notifications, or when the request fails.
 | `--notif-banner-border-radius` | `0.25rem` |
 | `--notif-banner-item-margin` | `1rem` |
 
-Parts: `alert`, `heading`, `body`.
+Parts: `alert`, `heading`, `body`, `dismiss`.
 
 ## `<notification-icon>`
 

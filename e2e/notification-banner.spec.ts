@@ -81,3 +81,32 @@ test('shows notifications that arrive later', async ({ page, portal }) => {
     await page.route('**/v2/notifications', (route) => route.fulfill({ json: [UNREAD, READ] }));
     await expect(page.getByRole('alert')).toHaveCount(2);
 });
+
+test('dismisses an alert, and does not show it again', async ({ page, portal }) => {
+    sinceVersion2();
+    const options = {
+        component,
+        markup: '<notification-banner dismissible></notification-banner>',
+    } as const;
+    await portal.open({ ...options, notifications: [UNREAD, READ] });
+    const alerts = page.getByRole('alert');
+    await expect(alerts).toHaveCount(2);
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Dismiss: Bike ticket <issued>' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(alerts).toHaveCount(1);
+    await expect(page.getByRole('status')).toHaveText('Dismissed: Bike ticket <issued>');
+    await expect(page.getByRole('button', { name: 'Dismiss: Book available' })).toBeFocused();
+    // The next page of the portal, with something new
+    await portal.open({
+        ...options,
+        notifications: [UNREAD, READ, { id: 'new01', title: 'Exam moved' }],
+    });
+    await expect(alerts.getByRole('heading')).toHaveText(['Book available', 'Exam moved']);
+});
+
+test('has nothing to dismiss without the attribute', async ({ page, portal }) => {
+    await portal.open({ component, markup, notifications: [UNREAD] });
+    await expect(page.getByRole('alert')).toHaveCount(1);
+    await expect(page.locator('notification-banner').getByRole('button')).toHaveCount(0);
+});
