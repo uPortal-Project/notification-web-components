@@ -67,3 +67,22 @@ for (const component of ['notification-banner', 'notification-list'] as const) {
         expect(beside).not.toBe(component);
     });
 }
+
+for (const component of ['notification-banner', 'notification-list'] as const) {
+    test(`holds a tall table beside short text (${component})`, async ({ page, portal }) => {
+        sinceVersion2();
+        await portal.open({
+            component,
+            markup: `<${component}></${component}><p>After it</p>`,
+            notifications: [
+                {
+                    ...READ,
+                    body: '<table align="left" style="width: 40px; height: 300px"><td>Tall</td></table>Text',
+                },
+            ],
+        });
+        const table = await page.getByRole('table').boundingBox();
+        const after = await page.getByText('After it').boundingBox();
+        expect(after?.y).toBeGreaterThanOrEqual((table?.y ?? Infinity) + (table?.height ?? 0));
+    });
+}

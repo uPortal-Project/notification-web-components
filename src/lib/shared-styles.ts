@@ -56,6 +56,13 @@ export const bodyStyles = css`
         margin-inline: -4px;
     }
 
+    /* Holds an image or a table that floats and is taller than the text */
+    .body::after {
+        content: '';
+        display: block;
+        clear: both;
+    }
+
     .body img {
         max-inline-size: 100%;
     }
@@ -65,7 +72,7 @@ export const bodyStyles = css`
     }
 
     /* The page can have a fixed line height, which large text would leave */
-    .body [style*='font-size'] {
+    .body :is(big, font, [style*='font-size']) {
         line-height: 1.5;
     }
 `;

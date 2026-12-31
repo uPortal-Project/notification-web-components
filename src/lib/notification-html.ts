@@ -21,7 +21,8 @@ class NotificationHtml extends Directive {
             'table:not(table table, [align="left" i], [align="right" i])',
         )) {
             const scroller = document.createElement('div');
-            scroller.style.overflowX = 'auto';
+            // With room for the outline of a link at the edge
+            scroller.style.cssText = 'overflow-x: auto; padding: 4px; margin: -4px';
             table.replaceWith(scroller);
             scroller.append(table);
         }
