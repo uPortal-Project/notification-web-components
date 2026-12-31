@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 -   The dialog of `notification-modal` has its own styles in its shadow root, so rules for `.modal` in a skin no longer reach it
 -   Classes in the body of a notification, such as Bootstrap's, have no effect
 -   `notification-list` opens the link of a notification with `GET`, no longer with `POST`
--   The ID token goes only to the page's own origin and to the origins in the new attribute `token-origins`. An API on another origin gets no cookies
+-   An API on another origin gets the ID token if the new attribute `token-origins` lists its origin. It gets no cookies
 
 ### Features
 
