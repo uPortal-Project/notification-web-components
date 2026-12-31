@@ -14,6 +14,9 @@ from the page: no Vue, Bootstrap or Font Awesome.
 <notification-icon see-all-notifications-url="/uPortal/p/notification-list"></notification-icon>
 ```
 
+The same file also works with `type="module"`. The Web Component portlet type of uPortal 6 loads it that
+way and places the element.
+
 Each attribute is also a property, in camel case: `notification-api-url` is `notificationApiUrl`.
 Removing an attribute brings its default back. When an attribute of the request changes, the
 component loads its notifications again.

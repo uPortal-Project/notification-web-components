@@ -1,6 +1,6 @@
 /**
- * Opens a page that loads a component the way a portlet definition does: a classic deferred
- * script and the element's markup. The portal behind it is a mock, answered by Playwright.
+ * Opens a page that loads a component the way a portlet definition does: its element and its
+ * script, as a classic deferred script or, in the projects with "module" in their name, as a module. The portal behind it is a mock, answered by Playwright.
  *
  * E2E_TARGET=legacy loads the published Vue components, version 1.0.4, with vue.min.js in place
  * of the built ones. Specs for what version 1 didn't have say so with `sinceVersion2()`.
@@ -55,6 +55,9 @@ export const TOKEN = `${btoa('{"alg":"none"}')}.${btoa('{"sub":"student"}')}.sig
 
 const root = join(import.meta.dirname, '..');
 
+/** How the page loads the script, set by the project (playwright.config.ts). */
+export type ScriptType = 'classic' | 'module';
+
 function script(name: string): string {
     if (name === 'vue') {
         return join(root, '.legacy/vue/dist/vue.min.js');
@@ -84,8 +87,9 @@ export async function expectAccessible(page: Page): Promise<void> {
     ).toEqual([]);
 }
 
-export const test = base.extend<{ portal: Portal }>({
-    portal: async ({ context, page }, use) => {
+export const test = base.extend<{ portal: Portal; scriptType: ScriptType }>({
+    scriptType: ['classic', { option: true }],
+    portal: async ({ context, page, scriptType }, use) => {
         const requests: PortalRequest[] = [];
         await use({
             requests,
@@ -96,7 +100,7 @@ export const test = base.extend<{ portal: Portal }>({
                         <head>
                             <meta name="viewport" content="width=device-width">
                             <title>Portal</title>
-                            ${scripts.map((file) => `<script src="/${file}.js" defer></script>`).join('\n')}
+                            ${scripts.map((file) => `<script src="/${file}.js" ${scriptType === 'module' ? 'type="module"' : 'defer'}></script>`).join('\n')}
                         </head>
                         <body><button type="button" style="min-height: 24px">In the page</button>${markup}</body>
                     </html>`;

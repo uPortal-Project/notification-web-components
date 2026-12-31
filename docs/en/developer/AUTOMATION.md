@@ -25,7 +25,7 @@ don't install it globally.
 
 `npx playwright install` gets the browsers of the pinned Playwright. To use another Chromium, set
 `CHROMIUM_PATH` to its executable. Arguments go on to Playwright, as in
-`npm run test:e2e -- --project chromium`.
+`npm run test:e2e -- --project chromium`, or `--project chromium-module` to load the scripts as modules.
 
 [axe-core]: https://github.com/dequelabs/axe-core
 [remark-lint]: https://github.com/remarkjs/remark-lint

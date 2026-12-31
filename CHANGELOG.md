@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Features
 
+-   The script of every component also works with `type="module"`
 -   Every component has parts for `::part()`, and `notification-modal` has custom properties
 -   `notification-banner` has the attributes `notification-variant`, `notification-icon`, `notification-icon-size` and `refresh`, and custom properties
 -   `notification-banner` has the attribute `dismissible`, which lets a person dismiss each alert
