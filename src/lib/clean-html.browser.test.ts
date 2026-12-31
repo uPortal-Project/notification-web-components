@@ -1,0 +1,107 @@
+import { html, render } from 'lit';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { cleanHtml, type CleanHtmlOptions } from './clean-html';
+import { notificationHtml } from './notification-html';
+
+function cleaned(body: string, options?: CleanHtmlOptions): string {
+    const container = document.createElement('div');
+    container.append(cleanHtml(body, options));
+    return container.innerHTML;
+}
+
+const KEPT = [
+    'Pay <strong>today</strong>, <em>please</em><br>or tomorrow',
+    '<p style="color: red">Red <font color="green">and green</font></p>',
+    '<a href="https://library.example/" target="_blank" rel="noopener noreferrer">Library</a>',
+    '<a href="mailto:help@library.example">Mail</a> <a href="/uPortal/p/list?a=b">List</a>',
+    '<ul><li>One</li></ul><table><tbody><tr><td colspan="2">Two</td></tr></tbody></table>',
+    '<img src="/logo.png" alt="Logo" width="40">',
+    '<form action="/answer" method="POST"><input type="checkbox" name="agree" value="yes"></form>',
+    '<label for="why">Why</label><textarea id="why" name="why" rows="2">Because</textarea>',
+    '<form action="/answer" target="_self"><input name="a"></form>',
+    '<select name="when"><option value="1" selected="">Now</option></select>',
+    '<input name="title"><input name="name"><input name="action">',
+    '5 &lt; 6 &amp; 7',
+];
+
+const REMOVED = [
+    ['a script', '<script>void 0</script>Text', 'Text'],
+    ['a stylesheet', '<style>p { color: red }</style>Text', 'Text'],
+    ['a frame', '<iframe src="/frame"></iframe>Text', 'Text'],
+    ['a drawing', '<svg><circle r="1"></circle></svg>Text', 'Text'],
+    ['a comment', '<!-- comment -->Text', 'Text'],
+    ['an event handler', '<p onclick="void 0">Text</p>', '<p>Text</p>'],
+    ['classes and data', '<p class="a" data-b="c" part="d">Text</p>', '<p>Text</p>'],
+    ['the address of a script', '<a href="javascript:void 0">Text</a>', '<a>Text</a>'],
+    ['another scheme', '<a href="ftp://library.example/">Text</a>', '<a>Text</a>'],
+    [
+        'the action of a form with another scheme',
+        '<form action="mailto:help@library.example"><input name="a"></form>',
+        '<form><input name="a"></form>',
+    ],
+    ['another relation', '<a href="/list" rel="opener">Text</a>', '<a href="/list">Text</a>'],
+    [
+        'the name of the window for a form',
+        '<form action="/answer" target="other"><input name="a"></form>',
+        '<form action="/answer" target="_blank"><input name="a"></form>',
+    ],
+    [
+        'only the tag of an unknown element',
+        '<p>Read <o:p>this</o:p> <nobr>now</nobr>, <x-note>please</x-note></p>',
+        '<p>Read this now, please</p>',
+    ],
+    ['only the tag of a picture', '<picture><img src="/a.png"></picture>', '<img src="/a.png">'],
+    [
+        'an action whatever the names of the fields',
+        '<form action="mailto:help@library.example"><input name="getAttribute"></form>',
+        '<form><input name="getAttribute"></form>',
+    ],
+] as const;
+
+describe.each(['the Sanitizer API', 'DOMPurify'])('cleanHtml with %s', (cleaner) => {
+    function useCleaner(): void {
+        if (cleaner === 'DOMPurify') {
+            vi.stubGlobal('Sanitizer', undefined);
+        } else {
+            expect(window).toHaveProperty('Sanitizer');
+        }
+    }
+
+    it.each(KEPT)('keeps %s', (body) => {
+        useCleaner();
+        expect(cleaned(body)).toBe(body);
+    });
+
+    it.each(REMOVED)('removes %s', (_name, body, clean) => {
+        useCleaner();
+        expect(cleaned(body)).toBe(clean);
+    });
+
+    it('can leave out a form and keep its fields', () => {
+        useCleaner();
+        const body = '<form action="/other">Name <input name="a"></form>';
+        expect(cleaned(body, { fieldsOnly: true })).toBe('Name <input name="a">');
+    });
+});
+
+describe('notificationHtml', () => {
+    const container = document.createElement('div');
+
+    afterEach(() => {
+        render(null, container);
+    });
+
+    it('keeps the nodes, and what the user typed, until the body changes', () => {
+        const show = (body: string) => {
+            render(html`${notificationHtml(body)}`, container);
+        };
+        show('<input name="a">');
+        const input = container.querySelector('input');
+        show('<input name="a">');
+        expect(container.querySelector('input')).toBe(input);
+        show('<form><input name="remove"></form>');
+        show('<input name="b">');
+        expect(container.querySelector('input')?.name).toBe('b');
+        expect(container.querySelectorAll('input')).toHaveLength(1);
+    });
+});
