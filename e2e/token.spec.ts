@@ -1,12 +1,14 @@
 /**
- * Which origin gets the ID token. The two servers here are real ones, because a browser doesn't
+ * Which origin gets the ID token. The servers here are real ones, because a browser doesn't
  * treat the answers of Playwright's routes as it treats a redirect or a request to another origin.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createSecureServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { QUESTION, READ } from './notifications';
 import { expect, scriptFile, sinceVersion2, test, TOKEN } from './portal';
 
@@ -18,18 +20,25 @@ interface Received {
 
 type Answer = (request: IncomingMessage, response: ServerResponse) => void;
 
-/** A key and a certificate for this run, in one PEM text. The browser is told to accept it. */
+/** A key and a certificate for this run. The browser is told to accept it. */
 function temporaryCertificate(): { key: string; cert: string } {
-    const pem = execFileSync(
-        'openssl',
-        'req -x509 -newkey rsa:2048 -nodes -keyout - -out - -days 1 -subj /CN=127.0.0.1'.split(' '),
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    );
-    return { key: pem, cert: pem };
+    const folder = mkdtempSync(join(tmpdir(), 'certificate-'));
+    const [keyFile, certFile] = [join(folder, 'key.pem'), join(folder, 'cert.pem')];
+    try {
+        const options = '-x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1'.split(' ');
+        execFileSync('openssl', ['req', ...options, '-keyout', keyFile, '-out', certFile], {
+            stdio: 'ignore',
+        });
+        return { key: readFileSync(keyFile, 'utf8'), cert: readFileSync(certFile, 'utf8') };
+    } finally {
+        rmSync(folder, { recursive: true });
+    }
 }
 
 class TestServer {
     readonly received: Received[] = [];
+    /** The addresses that were answered with a redirect. */
+    readonly redirected: (string | undefined)[] = [];
     readonly #scheme: 'http' | 'https';
     readonly #server: Server;
 
@@ -38,6 +47,9 @@ class TestServer {
             const { method, url, headers } = request;
             this.received.push({ method, url, authorization: headers.authorization });
             answer(request, response);
+            if (response.statusCode === 302) {
+                this.redirected.push(url);
+            }
         };
         this.#scheme = scheme;
         this.#server =
@@ -226,10 +238,16 @@ test.describe('the ID token', () => {
         await page.getByRole('button', { name: 'Accept' }).click();
         await failure;
         expect(portal.received).toContainEqual({
+            method: 'GET',
+            url: '/question',
+            authorization: `Bearer ${TOKEN}`,
+        });
+        expect(portal.received).toContainEqual({
             method: 'POST',
             url: '/redirect',
             authorization: undefined,
         });
+        expect(portal.redirected).toEqual(['/redirect']);
         expect(api.received).toEqual([]);
     });
 });
