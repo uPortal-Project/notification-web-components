@@ -49,9 +49,12 @@ The components don't dispatch events. A failed request is logged with `console.e
 
 **Notifications.** A notification without the attribute `READ` counts as read. Titles, sources,
 categories and labels are shown as text. The `body` of a notification is HTML and is cleaned before it
-is shown: it can have formatting, links, images, tables and form fields, with inline styles but
-without classes. Links accept relative addresses and the schemes `http`, `https`, `mailto` and `tel`.
-Actions accept relative addresses, `http` and `https`. The browser's
+is shown: it can have formatting, links, images, tables and form fields, but no classes. Of its inline
+styles, `color`, `background-color`, `font-size`, `font-style`, `font-weight`, `text-align` and
+`text-decoration` stay, and `width` and `height` on images, tables and their cells, all with plain values
+(no `var()` or `calc()`). A table wider than the component scrolls. Links accept relative addresses and
+the schemes `http`, `https`, `mailto` and `tel`. Actions accept relative addresses, `http` and `https`,
+and images also `data:image/`. The browser's
 [Sanitizer API](https://developer.mozilla.org/docs/Web/API/HTML_Sanitizer_API) does the cleaning, or
 [DOMPurify](https://github.com/cure53/DOMPurify) in a browser without it.
 
@@ -190,7 +193,8 @@ A portlet definition for version 1 works with version 2. Its script for Vue can 
 * **Modal.** Version 1 moved the dialog into the body of the page, where only the page's Bootstrap
   styled it. The dialog is now in the shadow root with its own styles. A skin that has rules for
   `.modal` uses the custom properties or parts instead.
-* **Bodies.** Classes in a body, such as Bootstrap's, have no effect.
+* **Bodies.** Classes in a body, such as Bootstrap's, have no effect. Of the inline styles, only colors,
+  text styles and the sizes of images and tables have one.
 * **Icon.** Version 1 had different panels for Firefox and for the other browsers, where Escape and a
   click elsewhere didn't close it. All browsers now have the same one. `user-info-api-url` was ignored.
 * **List.** The link of a notification is an ordinary link; version 1 opened it with a form `POST`. A

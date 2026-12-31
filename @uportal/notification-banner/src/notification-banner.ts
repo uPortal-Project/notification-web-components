@@ -139,6 +139,23 @@ export class NotificationBanner extends LitElement {
                 margin-block-start: 0;
             }
 
+            /* Scrolls what is wider, with room for the outline of a link at the edge */
+            .body {
+                display: block;
+                overflow: auto;
+                padding: 4px;
+                margin: -4px;
+            }
+
+            .body img {
+                max-inline-size: 100%;
+            }
+
+            /* It no longer collapses with the margin of the heading */
+            .body > div > p:first-child {
+                margin-block-start: 0;
+            }
+
             /* Focused only when the last alert is gone */
             .notification-banner:focus {
                 outline: none;
@@ -294,7 +311,7 @@ export class NotificationBanner extends LitElement {
             <h4 part="heading" style="--icon-scale: ${scale}">
                 ${ICONS[this.notificationIcon] ?? nothing} ${title}
             </h4>
-            <span part="body">${body ? notificationHtml(body) : nothing}</span>
+            <span class="body" part="body">${body ? notificationHtml(body) : nothing}</span>
             ${this.dismissible ? this.#dismissButton(notification) : nothing}
         </div>`;
     }

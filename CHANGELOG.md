@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 -   The components are written with Lit and need no Vue on the page
 -   Internet Explorer and the old Edge are no longer supported
 -   The dialog of `notification-modal` has its own styles in its shadow root, so rules for `.modal` in a skin no longer reach it
--   Classes in the body of a notification, such as Bootstrap's, have no effect
+-   Classes in the body of a notification, such as Bootstrap's, have no effect. Of its inline styles, only colors, text styles and the sizes of images and tables have one
 -   `notification-list` opens the link of a notification with `GET`, no longer with `POST`
 -   An API on another origin gets the ID token if the new attribute `token-origins` lists its origin. It gets no cookies
 

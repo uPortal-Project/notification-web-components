@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { safeAction, safeLink } from './safe-url';
+import { safeAction, safeImage, safeLink } from './safe-url';
 
 function words(...lines: string[]): string[] {
     return lines.flatMap((line) => line.split(' '));
@@ -32,6 +32,16 @@ const DROPPED = words(
     'audio colgroup embed head iframe math noembed noframes noscript object plaintext script style',
     'svg template title video xmp',
 );
+
+/** The parts of a `style` attribute that stay: how text looks, but not where anything is. */
+const STYLES = words(
+    'color background-color font-size font-style font-weight text-align text-decoration',
+    'text-decoration-color text-decoration-line text-decoration-style',
+);
+
+const SIZES = ['width', 'height'];
+
+const WITH_SIZES = 'img, table, td, th';
 
 export interface CleanHtmlOptions {
     /** Leaves out `<form>` tags but keeps what is in them, for HTML inside another form. */
@@ -90,7 +100,8 @@ function sanitize(html: string, elements: string[]): DocumentFragment {
                 dataAttributes: false,
             },
         });
-        const cleaned = document.createDocumentFragment();
+        // Not one of the page, where an image loads before its address is checked
+        const cleaned = container.ownerDocument.createDocumentFragment();
         cleaned.append(...container.childNodes);
         return cleaned;
     }
@@ -113,7 +124,7 @@ function sanitize(html: string, elements: string[]): DocumentFragment {
 /** Removes an address that is not wanted. A field can hide the methods of its form. */
 function checkAddress(
     element: Element,
-    name: 'href' | 'action',
+    name: 'href' | 'action' | 'src',
     safe: (address: string | null) => string | undefined,
 ): void {
     if (safe(Element.prototype.getAttribute.call(element, name)) === undefined) {
@@ -121,10 +132,30 @@ function checkAddress(
     }
 }
 
+/** Leaves only the styles in the lists above, with plain values and colors. */
+function checkStyle(element: Element): void {
+    const { style } = document.createElement('span');
+    style.cssText = Element.prototype.getAttribute.call(element, 'style') ?? '';
+    const allowed = Element.prototype.matches.call(element, WITH_SIZES)
+        ? [...STYLES, ...SIZES]
+        : STYLES;
+    for (const name of Array.from(style)) {
+        const functions = style.getPropertyValue(name).replaceAll(/\b(?:rgb|hsl)a?\(/gi, '');
+        if (!allowed.includes(name) || functions.includes('(')) {
+            style.removeProperty(name);
+        }
+    }
+    if (style.length === 0) {
+        Element.prototype.removeAttribute.call(element, 'style');
+    } else {
+        Element.prototype.setAttribute.call(element, 'style', style.cssText);
+    }
+}
+
 /**
  * Turns HTML from another system into nodes that are safe to show: formatting, links, images,
  * tables and form fields. The browser's Sanitizer API cleans it, or DOMPurify where there is none,
- * with the same lists. Links and forms keep only the addresses that safe-url.ts accepts.
+ * with the same lists. Links, images and forms keep only the addresses that safe-url.ts accepts.
  */
 export function cleanHtml(
     html: string,
@@ -136,6 +167,12 @@ export function cleanHtml(
         if (link.hasAttribute('target')) {
             link.setAttribute('rel', 'noopener noreferrer');
         }
+    }
+    for (const image of fragment.querySelectorAll('[src]')) {
+        checkAddress(image, 'src', safeImage);
+    }
+    for (const element of fragment.querySelectorAll('[style]')) {
+        checkStyle(element);
     }
     for (const form of fragment.querySelectorAll('form[action]')) {
         checkAddress(form, 'action', safeAction);

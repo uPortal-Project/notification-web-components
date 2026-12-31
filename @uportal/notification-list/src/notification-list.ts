@@ -121,13 +121,21 @@ export class NotificationList extends LitElement {
                 line-height: 1.2;
             }
 
-            .body,
             p {
                 margin: 0 0 1rem;
             }
 
+            /* Scrolls what is wider, with room for the outline of a link at the edge */
             .body {
+                overflow: auto;
+                padding: 4px;
+                margin: -4px -4px calc(1rem - 4px);
                 color: #343a40;
+            }
+
+            /* It doesn't collapse with the margin of the body */
+            .body > div > :is(p, ul, ol):last-child {
+                margin-block-end: 0;
             }
 
             .body img {

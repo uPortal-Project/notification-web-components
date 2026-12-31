@@ -20,6 +20,15 @@ export function safeLink(value: string | null | undefined): string | undefined {
     return withProtocol(value, LINK_PROTOCOLS);
 }
 
+/** The address of an image: http(s), or an image in the address itself. */
+export function safeImage(value: string | null | undefined): string | undefined {
+    const address = withProtocol(value, [...FORM_PROTOCOLS, 'data:']);
+    return address !== undefined &&
+        /^data:(?!image\/)/i.test(new URL(address, document.baseURI).href)
+        ? undefined
+        : address;
+}
+
 /** The address a form may be posted to, unless it is empty or not http(s). */
 export function safeAction(value: string | null | undefined): string | undefined {
     return withProtocol(value, FORM_PROTOCOLS);

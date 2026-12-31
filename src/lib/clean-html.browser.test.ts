@@ -11,11 +11,17 @@ function cleaned(body: string, options?: CleanHtmlOptions): string {
 
 const KEPT = [
     'Pay <strong>today</strong>, <em>please</em><br>or tomorrow',
-    '<p style="color: red">Red <font color="green">and green</font></p>',
+    '<p style="color: red;">Red <font color="green">and green</font></p>',
     '<a href="https://library.example/" target="_blank" rel="noopener noreferrer">Library</a>',
     '<a href="mailto:help@library.example">Mail</a> <a href="/uPortal/p/list?a=b">List</a>',
     '<ul><li>One</li></ul><table><tbody><tr><td colspan="2">Two</td></tr></tbody></table>',
     '<img src="/logo.png" alt="Logo" width="40">',
+    '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="">',
+    '<p style="background-color: rgb(255, 238, 186); font-weight: bold; text-align: center;">Text</p>',
+    '<img src="/logo.png" style="width: 40px; height: 20px;">',
+    '<table style="width: 90%;"><tbody><tr><th style="width: 50%;">A</th><td style="height: 2em;">B</td></tr></tbody></table>',
+    '<p style="font-style: italic; font-size: 20px;">Text</p>',
+    '<form style="color: red;"><input name="style"><input name="matches"></form>',
     '<form action="/answer" method="POST"><input type="checkbox" name="agree" value="yes"></form>',
     '<label for="why">Why</label><textarea id="why" name="why" rows="2">Because</textarea>',
     '<form action="/answer" target="_self"><input name="a"></form>',
@@ -38,6 +44,33 @@ const REMOVED = [
         'the action of a form with another scheme',
         '<form action="mailto:help@library.example"><input name="a"></form>',
         '<form><input name="a"></form>',
+    ],
+    [
+        'other styles',
+        '<p style="color: red; position: fixed; z-index: 9; margin: -1em; --a: 1; width: 9em">Text</p>',
+        '<p style="color: red;">Text</p>',
+    ],
+    [
+        'a style with nothing left',
+        '<p style="position: absolute; inset: 0">Text</p>',
+        '<p>Text</p>',
+    ],
+    [
+        'the image of a background, but not its color',
+        '<p style="background: url(/tile.png) red">Text</p>',
+        '<p style="background-color: red;">Text</p>',
+    ],
+    ['a style with a variable', '<p style="color: var(--a)">Text</p>', '<p>Text</p>'],
+    [
+        'the address of an image with another scheme',
+        '<img src="ftp://library.example/a.png">',
+        '<img>',
+    ],
+    ['data that is no image', '<img src="data:text/html,Text">', '<img>'],
+    [
+        'the address of an image button with another scheme',
+        '<input type="image" src="ftp://library.example/a.png">',
+        '<input type="image">',
     ],
     ['another relation', '<a href="/list" rel="opener">Text</a>', '<a href="/list">Text</a>'],
     [
@@ -75,6 +108,21 @@ describe.each(['the Sanitizer API', 'DOMPurify'])('cleanHtml with %s', (cleaner)
     it.each(REMOVED)('removes %s', (_name, body, clean) => {
         useCleaner();
         expect(cleaned(body)).toBe(clean);
+    });
+
+    it('keeps underlined text', () => {
+        useCleaner();
+        const container = document.createElement('div');
+        container.append(cleanHtml('<p style="text-decoration: underline dotted red">Text</p>'));
+        const style = container.querySelector('p')?.style;
+        expect(style?.textDecorationLine).toBe('underline');
+        expect(style?.textDecorationStyle).toBe('dotted');
+        expect(style?.textDecorationColor).toBe('red');
+    });
+
+    it('returns nodes that are not yet part of the page, so that no image loads', () => {
+        useCleaner();
+        expect(cleanHtml('<img src="/a.png">').ownerDocument).not.toBe(document);
     });
 
     it('can leave out a form and keep its fields', () => {
