@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased][]
 
+[Changes from version 1](docs/en/developer/COMPONENTS.md#changes-from-version-1) has the details.
+
+### Breaking Changes
+
+-   The components are written with Lit and need no Vue on the page
+-   Internet Explorer and the old Edge are no longer supported
+-   The dialog of `notification-modal` has its own styles in its shadow root, so rules for `.modal` in a skin no longer reach it
+-   Classes in the body of a notification, such as Bootstrap's, have no effect
+-   `notification-list` opens the link of a notification with `GET`, no longer with `POST`
+
+### Features
+
+-   Every component has parts for `::part()`, and `notification-modal` has custom properties
+-   `notification-banner` has the attributes `notification-variant`, `notification-icon`, `notification-icon-size` and `refresh`, and custom properties
+-   `notification-list` says when it couldn't load the notifications
+-   Better keyboard support, focus handling and names for assistive technology
+
+### Fixes
+
+-   `notification-icon` uses `user-info-api-url`, closes with Escape or a click elsewhere in every browser, and stays inside the window
+
 ## [1.0.2][] - 2019-05-17
 
 ### Fixes

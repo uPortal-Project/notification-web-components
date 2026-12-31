@@ -1,28 +1,25 @@
-# Setup uPortal Components Locally
+# Setup Notification Web Components Locally
 
-## Prerequisits
+## Prerequisites
 
 1.  [Git][]
-2.  [Node.js][] 10.9+ (using [NVM][] is recommended)
+2.  [Node.js][], the version in _.nvmrc_ (using [NVM][] is recommended)
 
 ## Installation
 
-1.  From a terminal or command line
-2.  `git clone https://github.com/uPortal-contrib/notification-web-components`
-3.  `cd notification-web-components`
-4.  `npm ci`
-5.  `npm run bootstrap`
+1.  `git clone https://github.com/uPortal-Project/notification-web-components`
+2.  `cd notification-web-components`
+3.  `npm ci`
+4.  `npx playwright install`, for the tests
 
-## Running a Component Locally
+## Running the Components Locally
 
-1.  `cd` into component folder
-2.  `npm start`
+`npm start` serves a page with all components and sample notifications.
 
 ## Testing
 
-1.  From the root of the project
-2.  `npm test`
+`npm run check`, `npm test`, and `npm run build && npm run test:e2e`. [Automation](AUTOMATION.md) lists all scripts.
 
 [git]: https://git-scm.com/download
 [node.js]: https://nodejs.org/en/download/
-[nvm]: https://github.com/creationix/nvm#readme
+[nvm]: https://github.com/nvm-sh/nvm#readme

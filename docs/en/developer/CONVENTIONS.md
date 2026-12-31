@@ -1,18 +1,33 @@
-# Conventions for uPortal Components
+# Conventions for Notification Web Components
 
-## Overview
-
-Each component in uPortal Components has it's own subproject/folder under the _@uportal_ folder.
+The components are written like uPortal's own, which its
+[ADR 0013](https://github.com/uPortal-Project/uPortal/tree/master/docs/developer/adr) describes: Lit
+elements in TypeScript, with their states in XState machines.
 
 ## Folder Structure
 
--   Files shared by all sub-projects are at the top level
--   _docs_ holds the documentation hosted on github pages
--   _@uportal_ holds each of the components, each sub-folder is released independently to npm
+-   _@uportal_ holds the components. Each folder is an npm package; its source is in _src_, and _dist_
+    holds what is published
+-   _src_ holds what the components share: the API client, the machine that loads notifications, the
+    popup, the adapter between Lit and XState, and the helpers for tests
+-   _e2e_ holds the Playwright specs, which test the built scripts in a page
+-   _demo_ is a page with all components and sample notifications
+-   _docs_ holds the documentation
+
+## Differences from uPortal's own components
+
+-   Each component is built into one classic script. Portlet definitions load it with a plain
+    `<script defer>`, which can't load an ES module or a chunk that components share
+-   They have their own small stylesheets and don't use Bootstrap, because each script would carry a
+    copy, and because they keep the look they had
+-   Their texts are in English only, as before. uPortal's components read theirs from the portal's
+    message API, which has no keys for these
 
 ## Code Style
 
-This project follows the [Google JavaScript code style](https://google.github.io/styleguide/jsguide.html).
+`npm run check` checks the formatting, lint rules and types. `npm run fix` corrects what it can.
+Styles use logical properties (`margin-inline-start`), so that the components mirror on a
+right-to-left page.
 
 ## Commit Message Style
 

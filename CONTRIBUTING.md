@@ -20,7 +20,7 @@ Reach out on [Slack][] or on the [Mailing List][].
 -   For ambitious tasks, you should try to get your work in front of the community for feedback as soon as possible
 -   New features should be accompanied with tests and documentation
 -   Don’t include unrelated changes
--   Lint and test before submitting code by running `yarn test`
+-   Check and test before submitting code by running `npm run check` and `npm test`
 -   Write a convincing description of why we should land your pull request: it’s your job to convince us
 
 [failing test]: https://twitter.com/sindresorhus/status/579306280495357953

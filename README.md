@@ -1,6 +1,6 @@
 # Notification Web Components
 
-[![Build Status](https://travis-ci.com/uPortal-contrib/notification-web-components.svg?branch=master)](https://travis-ci.com/uPortal-contrib/notification-web-components)
+[![CI](https://github.com/uPortal-Project/notification-web-components/actions/workflows/CI.yml/badge.svg)](https://github.com/uPortal-Project/notification-web-components/actions/workflows/CI.yml)
 
 > A collection of reusable, standardized, and accessible [web components][] for [uPortal][]
 
@@ -32,18 +32,16 @@ _install with maven_
 _install with gradle_
 
 ```gradle
-compile 'org.webjars.npm:uportal__{package name goes here}:{version number goes here}'
+runtimeOnly 'org.webjars.npm:uportal__{package name goes here}:{version number goes here}'
 ```
 
 ## Usage
 
-To install any component, add a tag with the component's name, and a script tag pointing to the JavaScript bundle for that component.
-
-For example an `example-component` would be loaded by adding
+Add the component's element, and a script tag for its JavaScript:
 
 ```html
-<example-component></example-component>
-<script src="node_modules/@uportal/example-component/dist/js/example-component.js"></script>
+<notification-icon></notification-icon>
+<script src="node_modules/@uportal/notification-icon/dist/notification-icon.min.js" defer></script>
 ```
 
 ## Components
@@ -52,6 +50,9 @@ For example an `example-component` would be loaded by adding
 -   [Notification Icon](@uportal/notification-icon/README.md)
 -   [Notification List](@uportal/notification-list/README.md)
 -   [Notification Modal](@uportal/notification-modal/README.md)
+
+[The Components](docs/en/developer/COMPONENTS.md) describes their attributes, slots, custom properties
+and parts.
 
 ## Contribute
 
@@ -73,7 +74,7 @@ Want to chat with the community and contributors? Join us in [Slack][] and the [
 [node]: https://nodejs.org
 [npm]: https://docs.npmjs.com/
 [slack]: https://apereo.slack.com
-[uportal]: https://github.com/Jasig/uPortal
+[uportal]: https://github.com/uPortal-Project/uPortal
 [web components]: https://www.webcomponents.org/introduction
 [webjar]: https://www.webjars.org/
 [yarn]: https://yarnpkg.com/en/
