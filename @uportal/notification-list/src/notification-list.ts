@@ -20,7 +20,7 @@ import { PopupController } from '../../../src/lib/popup-controller';
 import { flagProperty, textProperty } from '../../../src/lib/properties';
 import { notificationHtml } from '../../../src/lib/notification-html';
 import { postTo, safeLink } from '../../../src/lib/safe-url';
-import { sharedStyles } from '../../../src/lib/shared-styles';
+import { bodyStyles, sharedStyles } from '../../../src/lib/shared-styles';
 import { ActorController } from '../../../src/state/actor-controller';
 import { dueDate } from './dates';
 
@@ -58,6 +58,7 @@ export class NotificationList extends LitElement {
 
     static override styles = [
         sharedStyles,
+        bodyStyles,
         css`
             :host {
                 line-height: 1.5;
@@ -125,21 +126,9 @@ export class NotificationList extends LitElement {
                 margin: 0 0 1rem;
             }
 
-            /* Scrolls what is wider, with room for the outline of a link at the edge */
             .body {
-                overflow: auto;
-                padding: 4px;
-                margin: -4px -4px calc(1rem - 4px);
+                margin-block-end: 1rem;
                 color: #343a40;
-            }
-
-            /* It doesn't collapse with the margin of the body */
-            .body > div > :is(p, ul, ol):last-child {
-                margin-block-end: 0;
-            }
-
-            .body img {
-                max-inline-size: 100%;
             }
 
             .past-due {

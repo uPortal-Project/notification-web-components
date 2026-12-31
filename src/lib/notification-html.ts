@@ -16,6 +16,15 @@ class NotificationHtml extends Directive {
         const wrapper = document.createElement('div');
         wrapper.style.display = 'contents';
         wrapper.append(cleanHtml(body, options));
+        // A wide table scrolls. One that floats can't be wrapped, or the text wouldn't flow around it
+        for (const table of wrapper.querySelectorAll(
+            'table:not(table table, [align="left" i], [align="right" i])',
+        )) {
+            const scroller = document.createElement('div');
+            scroller.style.overflowX = 'auto';
+            table.replaceWith(scroller);
+            scroller.append(table);
+        }
         return wrapper;
     }
 

@@ -152,4 +152,14 @@ describe('notificationHtml', () => {
         expect(container.querySelector('input')?.name).toBe('b');
         expect(container.querySelectorAll('input')).toHaveLength(1);
     });
+
+    it('scrolls a table, but not one inside another or one that floats', () => {
+        const body =
+            '<table id="outer"><tr><td><table id="inner"></table></td></tr></table><table id="float" align="right"></table>';
+        render(html`${notificationHtml(body)}`, container);
+        const scrolling = Array.from(container.querySelectorAll('table'), ({ id, parentElement }) =>
+            parentElement?.style.overflowX === 'auto' ? id : undefined,
+        );
+        expect(scrolling).toEqual(['outer', undefined, undefined]);
+    });
 });

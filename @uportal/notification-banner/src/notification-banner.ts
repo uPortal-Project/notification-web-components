@@ -7,7 +7,7 @@ import type { Notification, NotificationRequest } from '../../../src/lib/notific
 import { notificationsMachine } from '../../../src/lib/notifications.machine';
 import { flagProperty, textProperty } from '../../../src/lib/properties';
 import { notificationHtml } from '../../../src/lib/notification-html';
-import { sharedStyles } from '../../../src/lib/shared-styles';
+import { bodyStyles, sharedStyles } from '../../../src/lib/shared-styles';
 import { ActorController } from '../../../src/state/actor-controller';
 import { dismissalKey, sessionDismissals, type DismissalStore } from './dismissals';
 import { dismissalsMachine } from './dismissals.machine';
@@ -60,6 +60,7 @@ export class NotificationBanner extends LitElement {
 
     static override styles = [
         sharedStyles,
+        bodyStyles,
         css`
             .notification-banner {
                 margin: var(--notif-banner-container-margin, 1rem);
@@ -136,23 +137,6 @@ export class NotificationBanner extends LitElement {
 
             .alert-custom h4 {
                 color: var(--notif-banner-heading-text-color, white);
-                margin-block-start: 0;
-            }
-
-            /* Scrolls what is wider, with room for the outline of a link at the edge */
-            .body {
-                display: block;
-                overflow: auto;
-                padding: 4px;
-                margin: -4px;
-            }
-
-            .body img {
-                max-inline-size: 100%;
-            }
-
-            /* It no longer collapses with the margin of the heading */
-            .body > div > p:first-child {
                 margin-block-start: 0;
             }
 

@@ -45,3 +45,27 @@ export const sharedStyles = css`
         border: 0;
     }
 `;
+
+/** For the body of a notification in the flow of the page: nothing in it lies over what is beside. */
+export const bodyStyles = css`
+    /* The padding is room for the outline of a link at the edge */
+    .body {
+        display: block;
+        overflow-x: clip;
+        padding-inline: 4px;
+        margin-inline: -4px;
+    }
+
+    .body img {
+        max-inline-size: 100%;
+    }
+
+    .body pre {
+        overflow-x: auto;
+    }
+
+    /* The page can have a fixed line height, which large text would leave */
+    .body [style*='font-size'] {
+        line-height: 1.5;
+    }
+`;
