@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width" />
+        <title>Notification web components</title>
+        <style>
+            body {
+                margin: 0;
+                font:
+                    14px/1.5 system-ui,
+                    sans-serif;
+            }
+
+            header {
+                display: flex;
+                justify-content: flex-end;
+                padding: 12px 24px;
+                background: #001c4d;
+            }
+
+            main {
+                max-width: 60rem;
+                margin: auto;
+            }
+        </style>
+        <script type="module" src="/demo.ts"></script>
+    </head>
+    <body>
+        <header>
+            <notification-icon
+                debug
+                notification-api-url="/notifications.json"
+                navigation-strategy="list"
+                see-all-notifications-url="/"
+            ></notification-icon>
+        </header>
+        <main>
+            <notification-banner
+                debug
+                notification-api-url="/notifications.json"
+            ></notification-banner>
+            <notification-list debug notification-api-url="/notifications.json">
+                <h2 slot="header">Recent notifications</h2>
+            </notification-list>
+        </main>
+        <notification-modal debug notification-api-url="/notifications.json"></notification-modal>
+    </body>
+</html>

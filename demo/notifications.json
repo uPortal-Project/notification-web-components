@@ -1,0 +1,32 @@
+[
+  {
+    "id": "room01",
+    "source": "Demo Service",
+    "title": "Room available",
+    "url": "https://library.example/room",
+    "linkText": "See the room",
+    "body": "The room you requested is <strong>now available</strong>.",
+    "attributes": { "READ": ["false"], "category": ["Announcement"] },
+    "availableActions": [
+      { "id": "MarkAsReadAndRedirectAction", "label": "Mark as read", "apiUrl": "/read/room01" },
+      { "id": "FavoriteAction", "label": "Add to favorites", "apiUrl": "/favorite/room01" }
+    ]
+  },
+  {
+    "id": "parking01",
+    "source": "Demo Service",
+    "title": "Bike license ticket was issued",
+    "url": "https://library.example/parking",
+    "body": "Yes, even your bike must be registered and a fee is associated with the registration. To avoid jail time, please register your bike before the end of the week.",
+    "dueDate": { "time": 1312916248695 },
+    "attributes": { "READ": ["false"], "category": ["Holds"] }
+  },
+  {
+    "source": "Library",
+    "title": "Past due book",
+    "url": "https://library.example/book",
+    "body": "Principles of Electromagnetics is past due and must be returned today.",
+    "dueDate": { "time": 4073803200000 },
+    "attributes": { "READ": ["true"], "category": ["To-Do", "Library"] }
+  }
+]
