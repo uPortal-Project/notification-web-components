@@ -21,6 +21,9 @@ const KEPT = [
     '<img src="/logo.png" style="width: 40px; height: 20px;">',
     '<table style="width: 90%;"><tbody><tr><th style="width: 50%;">A</th><td style="height: 2em;">B</td></tr></tbody></table>',
     '<p style="font-style: italic; font-size: 20px;">Text</p>',
+    '<form action="/answer"><input name="attributes"><input id="setAttribute"></form>',
+    '<p>A</p><form name="body"><input name="q"></form><p>B</p>',
+    '<p>A</p><img name="body" src="/a.png"><img name="body" src="/b.png">',
     '<form style="color: red;"><input name="style"><input name="matches"></form>',
     '<form action="/answer" method="POST"><input type="checkbox" name="agree" value="yes"></form>',
     '<label for="why">Why</label><textarea id="why" name="why" rows="2">Because</textarea>',
@@ -129,6 +132,9 @@ describe.each(['the Sanitizer API', 'DOMPurify'])('cleanHtml with %s', (cleaner)
         useCleaner();
         const body = '<form action="/other">Name <input name="a"></form>';
         expect(cleaned(body, { fieldsOnly: true })).toBe('Name <input name="a">');
+        expect(cleaned('<form><input name="setAttribute"></form>', { fieldsOnly: true })).toBe(
+            '<input name="setAttribute">',
+        );
     });
 });
 

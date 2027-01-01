@@ -86,9 +86,42 @@ function unwrapped(container: HTMLElement, html: string, elements: string[]): st
     );
 }
 
+const NAMES = ['name', 'id'];
+
+/**
+ * Gives fields other names while DOMPurify works, and returns the real ones. It drops a form with
+ * all its fields when one of them has the name of a method that it needs, such as "setAttribute".
+ */
+function replaceNames(container: HTMLElement): string[] {
+    const names: string[] = [];
+    for (const element of container.querySelectorAll('[name], [id]')) {
+        for (const attribute of NAMES) {
+            const name = Element.prototype.getAttribute.call(element, attribute);
+            if (name !== null) {
+                Element.prototype.setAttribute.call(element, attribute, `n${names.length}`);
+                names.push(name);
+            }
+        }
+    }
+    return names;
+}
+
+function restoreNames(cleaned: DocumentFragment, names: readonly string[]): void {
+    for (const element of cleaned.querySelectorAll('[name], [id]')) {
+        for (const attribute of NAMES) {
+            const replaced = Element.prototype.getAttribute.call(element, attribute);
+            const name = names[Number(replaced?.slice(1))];
+            if (replaced !== null && name !== undefined) {
+                Element.prototype.setAttribute.call(element, attribute, name);
+            }
+        }
+    }
+}
+
 function sanitize(html: string, elements: string[]): DocumentFragment {
     // In a document of its own nothing loads or runs before the cleaning is done
-    const container = document.implementation.createHTMLDocument().createElement('div');
+    const inert = document.implementation.createHTMLDocument();
+    const container = inert.createElement('div');
     if (hasSanitizer(container)) {
         const replaceWithChildrenElements = unwrapped(container, html, elements);
         container.setHTML(html, {
@@ -107,7 +140,11 @@ function sanitize(html: string, elements: string[]): DocumentFragment {
     }
     // Safari has no Sanitizer API yet (https://webkit.org/b/303808). Without this branch the
     // library can go.
-    const cleaned = DOMPurify.sanitize(html, {
+    // Read once: an element named "body" can hide it
+    const { body } = inert;
+    body.innerHTML = html;
+    const names = replaceNames(body);
+    const cleaned = DOMPurify.sanitize(body, {
         ALLOWED_TAGS: elements,
         ALLOWED_ATTR: ATTRIBUTES,
         FORBID_CONTENTS: DROPPED,
@@ -118,7 +155,11 @@ function sanitize(html: string, elements: string[]): DocumentFragment {
         SANITIZE_DOM: false,
         RETURN_DOM_FRAGMENT: true,
     });
-    return cleaned ?? document.createDocumentFragment();
+    if (cleaned === null) {
+        return document.createDocumentFragment();
+    }
+    restoreNames(cleaned, names);
+    return cleaned;
 }
 
 /** Removes an address that is not wanted. A field can hide the methods of its form. */
