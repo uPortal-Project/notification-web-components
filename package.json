@@ -15,6 +15,7 @@
     "lint:md": "remark --frail '*.md' 'docs/**/*.md' '@uportal/*/*.md'",
     "lint:commits": "commitlint",
     "test": "vp test run --project unit --project browser --coverage",
+    "test:engines": "vp test run --project \"engines*\"",
     "build": "node scripts/build.ts",
     "test:e2e": "playwright test",
     "test:e2e:legacy": "node scripts/legacy-e2e.ts"

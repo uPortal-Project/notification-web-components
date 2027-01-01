@@ -8,7 +8,8 @@ don't install it globally.
 | `npm start` | Serves the demo page |
 | `npm run check` | Checks formatting, lint rules and types; `npm run fix` corrects them |
 | `npm run lint:md` | Checks the documentation with [remark-lint][] |
-| `npm test` | Runs the unit and browser tests. Each source file needs 90% coverage |
+| `npm test` | Runs the unit tests, and the browser tests in Chromium. Each source file needs 90% coverage |
+| `npm run test:engines` | Runs the browser tests in Firefox and WebKit, without coverage |
 | `npm run build` | Builds each component into its _dist_ folder |
 | `npm run test:e2e` | Tests the built scripts with Playwright in Chromium, Firefox, WebKit and an emulated phone |
 | `npm run test:e2e:legacy` | Runs the same specs on the Vue components of version 1.0.4, which it downloads |
@@ -16,7 +17,7 @@ don't install it globally.
 ## Tests
 
 -   `*.unit.test.ts` run in Node, for logic without a page
--   `*.browser.test.ts` run in Chromium, with a stub for `fetch` and an accessibility check with
+-   `*.browser.test.ts` run in each browser engine, with a stub for `fetch` and an accessibility check with
     [axe-core][] in each state
 -   `*.model.browser.test.ts` walk the paths through a state machine with `@xstate/graph`, and replay
     each on the real element

@@ -29,6 +29,8 @@ jobs:
         run: npm run lint:md
       - name: Test
         run: npm test
+      - name: Run the browser tests in Firefox and WebKit
+        run: npm run test:engines
       - name: Build
         run: npm run build
       - name: Test the built scripts in Chromium, Firefox, WebKit and on a phone

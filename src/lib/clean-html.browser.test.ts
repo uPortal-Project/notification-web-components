@@ -1,5 +1,6 @@
 import { html, render } from 'lit';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { server } from 'vite-plus/test/browser';
 import { cleanHtml, type CleanHtmlOptions } from './clean-html';
 import { notificationHtml } from './notification-html';
 
@@ -94,7 +95,14 @@ const REMOVED = [
     ],
 ] as const;
 
-describe.each(['the Sanitizer API', 'DOMPurify'])('cleanHtml with %s', (cleaner) => {
+// Safari has no Sanitizer API yet (https://webkit.org/b/303808)
+const CLEANERS = server.browser === 'webkit' ? ['DOMPurify'] : ['the Sanitizer API', 'DOMPurify'];
+
+it('has a Sanitizer API in every browser but Safari', () => {
+    expect('Sanitizer' in window).toBe(server.browser !== 'webkit');
+});
+
+describe.each(CLEANERS)('cleanHtml with %s', (cleaner) => {
     function useCleaner(): void {
         if (cleaner === 'DOMPurify') {
             vi.stubGlobal('Sanitizer', undefined);

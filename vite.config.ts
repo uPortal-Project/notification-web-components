@@ -1,8 +1,48 @@
-import { defineConfig } from 'vite-plus';
+import { defineConfig, type TestProjectInlineConfiguration } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
 
 /** The TypeScript shared by the components, and the components themselves. */
 const sources = ['src/**', '@uportal/*/src/**'];
+
+/** The tests that run in a page. */
+function browserTests(
+    name: string,
+    browsers: ('chromium' | 'firefox' | 'webkit')[],
+    options: Parameters<typeof playwright>[0] = {},
+): TestProjectInlineConfiguration {
+    return {
+        extends: true,
+        // Vite bundles these before the tests. When it finds one during a run it reloads the
+        // page, and the run can hang.
+        optimizeDeps: {
+            include: [
+                '@xstate/graph',
+                'axe-core',
+                'date-fns/format',
+                'date-fns/formatDistanceToNow',
+                'date-fns/isPast',
+                'dompurify',
+                'lit',
+                'lit/directive.js',
+                'lit/directives/keyed.js',
+                'lit/directives/repeat.js',
+                'lit/directives/style-map.js',
+                'xstate',
+            ],
+        },
+        test: {
+            name,
+            include: sources.map((path) => `${path}/*.browser.test.ts`),
+            browser: {
+                enabled: true,
+                headless: true,
+                provider: playwright(options),
+                instances: browsers.map((browser) => ({ browser })),
+                screenshotFailures: false,
+            },
+        },
+    };
+}
 
 // `vp build` isn't used: scripts/build.ts builds each component on its own.
 export default defineConfig({
@@ -18,41 +58,12 @@ export default defineConfig({
                     environment: 'node',
                 },
             },
-            {
-                extends: true,
-                // Vite bundles these before the tests. When it finds one during a run it reloads the
-                // page, and the run can hang.
-                optimizeDeps: {
-                    include: [
-                        '@xstate/graph',
-                        'axe-core',
-                        'date-fns/format',
-                        'date-fns/formatDistanceToNow',
-                        'date-fns/isPast',
-                        'dompurify',
-                        'lit',
-                        'lit/directive.js',
-                        'lit/directives/keyed.js',
-                        'lit/directives/repeat.js',
-                        'lit/directives/style-map.js',
-                        'xstate',
-                    ],
-                },
-                test: {
-                    name: 'browser',
-                    include: sources.map((path) => `${path}/*.browser.test.ts`),
-                    browser: {
-                        enabled: true,
-                        headless: true,
-                        // CHROMIUM_PATH: a Chromium other than the one Playwright installs
-                        provider: playwright({
-                            launchOptions: { executablePath: process.env['CHROMIUM_PATH'] },
-                        }),
-                        instances: [{ browser: 'chromium' }],
-                        screenshotFailures: false,
-                    },
-                },
-            },
+            // CHROMIUM_PATH: a Chromium other than the one Playwright installs
+            browserTests('browser', ['chromium'], {
+                launchOptions: { executablePath: process.env['CHROMIUM_PATH'] },
+            }),
+            // Without coverage, which V8 gives only for Chromium
+            browserTests('engines', ['firefox', 'webkit']),
         ],
         coverage: {
             provider: 'v8',
