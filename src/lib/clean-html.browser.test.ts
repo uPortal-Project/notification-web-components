@@ -136,6 +136,27 @@ describe.each(CLEANERS)('cleanHtml with %s', (cleaner) => {
         expect(cleanHtml('<img src="/a.png">').ownerDocument).not.toBe(document);
     });
 
+    it('treats a form the same whatever the names of its fields', () => {
+        useCleaner();
+        const names = new Set<string>();
+        for (
+            let prototype: object | null = HTMLFormElement.prototype;
+            prototype !== null;
+            prototype = Object.getPrototypeOf(prototype) as object | null
+        ) {
+            Object.getOwnPropertyNames(prototype).forEach((name) => names.add(name));
+        }
+        expect(names).toContain('getAttribute');
+        for (const name of names) {
+            const fields = `<input name="${name}"><input name="${name}">`;
+            const body = `<form action="mailto:help@library.example" target="other" style="color: red; margin: 0">${fields}</form>`;
+            expect(cleaned(body)).toBe(
+                `<form target="_blank" style="color: red;">${fields}</form>`,
+            );
+            expect(cleaned(body, { fieldsOnly: true })).toBe(fields);
+        }
+    });
+
     it('can leave out a form and keep its fields', () => {
         useCleaner();
         const body = '<form action="/other">Name <input name="a"></form>';

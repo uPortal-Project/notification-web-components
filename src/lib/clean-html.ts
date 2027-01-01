@@ -78,8 +78,11 @@ function hasSanitizer(element: HTMLElement): element is SanitizingElement {
 /** The elements in the HTML that are not allowed, but whose content is wanted. */
 function unwrapped(container: HTMLElement, html: string, elements: string[]): string[] {
     container.innerHTML = html;
+    // A field of a form can hide these properties of it, so they are read from the prototype
     const names = Array.from(container.querySelectorAll('*'), (element) =>
-        element.namespaceURI === container.namespaceURI ? element.localName : '',
+        Reflect.get(Element.prototype, 'namespaceURI', element) === container.namespaceURI
+            ? Reflect.get(Element.prototype, 'localName', element)
+            : '',
     );
     return [...new Set(names)].filter(
         (name) => name !== '' && !elements.includes(name) && !DROPPED.includes(name),

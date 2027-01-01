@@ -40,7 +40,11 @@ beforeEach(() => {
     ) {
         const fields = new URLSearchParams(new FormData(this) as unknown as URLSearchParams);
         submitted.push(
-            `${this.attributes.getNamedItem('method')?.value} ${this.attributes.getNamedItem('action')?.value} ${fields}`,
+            [
+                Element.prototype.getAttribute.call(this, 'method'),
+                Element.prototype.getAttribute.call(this, 'action'),
+                fields,
+            ].join(' '),
         );
     });
     before = document.createElement('button');
@@ -241,6 +245,42 @@ describe('notification-modal', () => {
             'POST /answer/no name=Pat&submit=1&action=2&setAttribute=3&remove=4',
         ]);
         await closed(element);
+    });
+
+    describe.each(['the cleaner of the browser', 'DOMPurify'])('with %s', (cleaner) => {
+        // A form hides its own properties behind fields with these names
+        const names =
+            'action method target elements submit getAttribute setAttribute attributes'.split(' ');
+        const question = {
+            ...QUESTION,
+            body: names.map((name) => `<input name="${name}" value="1">`).join(''),
+        };
+        const sent = Object.fromEntries(names.map((name) => [name, '1']));
+
+        beforeEach(() => {
+            if (cleaner === 'DOMPurify') {
+                vi.stubGlobal('Sanitizer', undefined);
+            }
+        });
+
+        // Not with userEvent, which reads the form by these names itself
+        it('sends fields with any name to the address of the action', async () => {
+            const element = await modal([question, NEWS]);
+            await titled(element, 'Accept the terms');
+            find(element, '.action').click();
+            await titled(element, 'Snow day');
+            const { url, init } = server.requests.at(-1) ?? {};
+            expect(url).toBe('/answer/yes');
+            expect(Object.fromEntries((init as { body: FormData }).body)).toEqual(sent);
+        });
+
+        it('goes to the address of the action with fields of any name', async () => {
+            const element = await modal([{ ...question, redirect: true }]);
+            await titled(element, 'Accept the terms');
+            find(element, '.action:last-child').click();
+            expect(submitted).toEqual([`POST /answer/no ${new URLSearchParams(sent).toString()}`]);
+            await closed(element);
+        });
     });
 
     it('reports an answer that it cannot send, and goes on', async () => {
