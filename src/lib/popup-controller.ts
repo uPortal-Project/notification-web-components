@@ -137,13 +137,18 @@ export class PopupController implements ReactiveController {
         if (panel === null) {
             return;
         }
-        panel.style.translate = '';
-        const { left, right } = panel.getBoundingClientRect();
+        // Where it is without the shift. WebKit gives the old place right after the shift is removed
+        const shift = Number.parseFloat(panel.style.translate) || 0;
+        const rect = panel.getBoundingClientRect();
+        const left = rect.left - shift;
+        const right = rect.right - shift;
         const overRight = right - (document.documentElement.clientWidth - MARGIN);
         if (overRight > 0) {
             panel.style.translate = `${-Math.min(overRight, Math.max(left - MARGIN, 0))}px`;
         } else if (left < 0) {
             panel.style.translate = `${MARGIN - left}px`;
+        } else {
+            panel.style.translate = '';
         }
     };
 
