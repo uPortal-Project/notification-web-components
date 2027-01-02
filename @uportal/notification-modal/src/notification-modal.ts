@@ -1,17 +1,14 @@
 import { css, html, LitElement, nothing, type PropertyDeclarations } from 'lit';
 import type { TemplateResult } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
-import type {
-    Notification,
-    NotificationAction,
-    NotificationRequest,
-} from '../../../src/lib/notifications-api';
+import type { Notification, NotificationRequest } from '../../../src/lib/notifications-api';
 import { reportError } from '../../../src/lib/notifications.machine';
 import { flagProperty, textProperty } from '../../../src/lib/properties';
 import { notificationHtml } from '../../../src/lib/notification-html';
 import { safeAction } from '../../../src/lib/safe-url';
 import { sharedStyles } from '../../../src/lib/shared-styles';
 import { ActorController } from '../../../src/state/actor-controller';
+import { supply } from '../../../src/state/supply';
 import { needsAnswer, notificationModalMachine } from './notification-modal.machine';
 
 /**
@@ -128,22 +125,24 @@ export class NotificationModal extends LitElement {
     declare notificationApiUrl: string;
     declare filter: string;
 
-    readonly #modal = new ActorController(this, notificationModalMachine, {
-        input: () => {
-            this.#requested = JSON.stringify(this.#request);
-            return { request: this.#request };
+    readonly #modal = new ActorController(
+        this,
+        supply(notificationModalMachine, {
+            sendAnswer: (_, { address, redirect }) => {
+                this.#sendAnswer(address, redirect);
+            },
+        }),
+        {
+            input: () => ({ request: this.#request }),
+            selector: ({ context }) => context.queue[0],
+            effects: {
+                // When the dialog is open already, see updated()
+                'focus.requested': () => {
+                    this.renderRoot.querySelector('h2')?.focus();
+                },
+            },
         },
-        selector: ({ context }) => context.queue[0],
-    });
-
-    /** The notification that the dialog was opened for, or last moved its focus to. */
-    #announced: Notification | undefined;
-
-    /** A click on the backdrop has to begin and end there, unlike one that selects text. */
-    #pressedBackdrop = false;
-
-    /** What the notifications were last asked for with. */
-    #requested = '';
+    );
 
     constructor() {
         super();
@@ -164,20 +163,10 @@ export class NotificationModal extends LitElement {
         };
     }
 
-    override connectedCallback(): void {
-        super.connectedCallback();
-        // A move in the page takes an open dialog out of the top layer; updated() restores it
-        this.requestUpdate();
-    }
-
     protected override willUpdate(): void {
-        // Also at the first update: the actor starts when the element connects, and a page can set
-        // attributes and properties after that
-        const requested = JSON.stringify(this.#request);
-        if (requested !== this.#requested) {
-            this.#requested = requested;
-            this.#modal.send({ type: 'request.changed', request: this.#request });
-        }
+        // At every update, because the machine ignores what didn't change. Also at the first one: the
+        // actor starts when the element connects, and a page can set properties after that
+        this.#modal.send({ type: 'request.changed', request: this.#request });
     }
 
     protected override render(): TemplateResult {
@@ -235,7 +224,10 @@ export class NotificationModal extends LitElement {
                                           class="action"
                                           part="action"
                                           @click=${() => {
-                                              this.#answer(notification, action);
+                                              this.#modal.send({
+                                                  type: 'answer',
+                                                  address: action.apiUrl,
+                                              });
                                           }}
                                       >
                                           ${action.label}
@@ -247,37 +239,30 @@ export class NotificationModal extends LitElement {
         )}`;
     }
 
+    /** The dialog is open while there is a notification, also after the browser closed it. */
     protected override updated(): void {
         const dialog = this.renderRoot.querySelector('dialog');
-        const notification = this.#modal.selected;
         if (dialog === null || !this.isConnected) {
             return;
         }
-        if (notification === undefined) {
-            this.#announced = undefined;
+        if (this.#modal.selected === undefined) {
             // Gives the focus back to where it was
             dialog.close();
-            return;
-        }
-        const shown = dialog.matches(':modal');
-        if (!shown) {
-            // Open but not modal: the element moved in the page
+        } else if (!dialog.matches(':modal')) {
+            // It can be open but not modal: the element moved in the page
             dialog.close();
             dialog.showModal();
-        }
-        if (!shown || this.#announced !== notification) {
-            this.#announced = notification;
             dialog.querySelector('h2')?.focus();
         }
     }
 
-    /** Sends the fields in the notification with the chosen action, then shows the next one. */
-    #answer({ redirect }: Notification, { apiUrl }: NotificationAction): void {
+    /** Sends the fields in the notification to the address of the chosen action. */
+    #sendAnswer(apiUrl: string | null | undefined, redirect: boolean): void {
         const form = this.renderRoot.querySelector('form');
         const address = safeAction(apiUrl);
         if (form === null || address === undefined) {
             reportError(new Error(`notification action without a usable address: ${apiUrl}`));
-        } else if (redirect === true) {
+        } else if (redirect) {
             // Not form.action and form.submit(), which a field of that name would hide
             Element.prototype.setAttribute.call(form, 'action', address);
             HTMLFormElement.prototype.submit.call(form);
@@ -289,7 +274,6 @@ export class NotificationModal extends LitElement {
                 body: new FormData(form),
             }).catch(reportError);
         }
-        this.#modal.send({ type: 'answer' });
     }
 
     readonly #dismiss = (): void => {
@@ -306,25 +290,25 @@ export class NotificationModal extends LitElement {
         this.#dismiss();
     };
 
-    /** The browser can close the dialog without asking; updated() opens it for the next one. */
+    /** The browser can close the dialog without asking; updated() opens it again. */
     readonly #onClose = (): void => {
         this.requestUpdate();
     };
 
     /** The contents cover the whole dialog, so an event on the dialog itself is on the backdrop. */
     readonly #onPointerdown = (event: PointerEvent): void => {
-        this.#pressedBackdrop = event.target === event.currentTarget;
+        this.#modal.send({
+            type: 'pointer.down',
+            onBackdrop: event.target === event.currentTarget,
+        });
     };
 
     readonly #onPointerup = (event: PointerEvent): void => {
-        this.#pressedBackdrop &&= event.target === event.currentTarget;
+        this.#modal.send({ type: 'pointer.up', onBackdrop: event.target === event.currentTarget });
     };
 
     readonly #onClick = (event: MouseEvent): void => {
-        if (this.#pressedBackdrop && event.target === event.currentTarget) {
-            this.#dismiss();
-        }
-        this.#pressedBackdrop = false;
+        this.#modal.send({ type: 'click', onBackdrop: event.target === event.currentTarget });
     };
 
     /** Enter in a field must not send the form to the address of the page. */

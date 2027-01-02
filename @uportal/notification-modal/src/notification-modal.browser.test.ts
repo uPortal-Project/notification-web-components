@@ -303,6 +303,76 @@ describe('notification-modal', () => {
         element.remove();
     });
 
+    it('sends an answer once when it moves in the page before the reply', async () => {
+        const { promise, resolve } = Promise.withResolvers<Response>();
+        server.on('/answer/yes', () => promise);
+        const element = await modal([QUESTION, NEWS]);
+        await titled(element, 'Accept the terms');
+        await userEvent.click(find(element, '.action'));
+        await titled(element, 'Snow day');
+        document.body.append(element);
+        await titled(element, 'Snow day');
+        resolve(json({}));
+        expect(server.urls.filter((url) => url === '/answer/yes')).toHaveLength(1);
+        element.remove();
+    });
+
+    it('does not ask again when the page removes it while it sends an answer', async () => {
+        const element = await modal([QUESTION, NEWS]);
+        await titled(element, 'Accept the terms');
+        const home = element.parentElement;
+        server.on('/answer/yes', () => {
+            element.remove();
+            return json({});
+        });
+        find(element, '.action').click();
+        expect(element.isConnected).toBe(false);
+        home?.append(element);
+        await titled(element, 'Snow day');
+        expect(server.urls.filter((url) => url === '/answer/yes')).toHaveLength(1);
+    });
+
+    it('goes on, and logs it, when an answer cannot be sent at all', async () => {
+        const error = vi.spyOn(console, 'error').mockReturnValue();
+        const element = await modal([QUESTION, NEWS]);
+        await titled(element, 'Accept the terms');
+        const failure = new Error('no network');
+        vi.stubGlobal('fetch', () => {
+            throw failure;
+        });
+        await userEvent.click(find(element, '.action'));
+        await titled(element, 'Snow day');
+        expect(error).toHaveBeenCalledExactlyOnceWith('The action sendAnswer failed.', failure);
+    });
+
+    it('leaves the focus in a field when it updates', async () => {
+        const element = await modal([QUESTION]);
+        await titled(element, 'Accept the terms');
+        const input = find<HTMLInputElement>(element, 'input');
+        input.focus();
+        element.requestUpdate();
+        await element.updateComplete;
+        expect(element.shadowRoot?.activeElement).toBe(input);
+    });
+
+    it('can update while it is not in the page', async () => {
+        const element = await modal([NEWS]);
+        await titled(element, 'Snow day');
+        element.remove();
+        element.requestUpdate();
+        await expect(element.updateComplete).resolves.toBe(true);
+    });
+
+    it('moves the focus on when it also moves in the page', async () => {
+        const element = await modal([NEWS, MORE]);
+        await titled(element, 'Snow day');
+        find(element, '.close').click();
+        document.body.append(element);
+        await titled(element, 'More news');
+        expect(element.shadowRoot?.activeElement).toBe(find(element, 'h2'));
+        element.remove();
+    });
+
     it('opens for the notifications of another request', async () => {
         const element = await modal([]);
         await vi.waitFor(() => {
