@@ -57,4 +57,31 @@ describe('dismissalsMachine', () => {
         expect(actor.getSnapshot().context.dismissed).toEqual(['old', 'a', 'b']);
         expect(kept).toEqual({ pat: ['old', 'a', 'b'], sam: ['a'] });
     });
+
+    it('asks for the focus to move on from where the dismissed one was', () => {
+        const indexes: number[] = [];
+        const { actor } = start();
+        actor.on('focus.requested', ({ index }) => {
+            indexes.push(index);
+        });
+        actor.send({ type: 'loaded', user: 'pat', notifications: [A, B] });
+        expect(indexes).toEqual([]);
+        actor.send({ type: 'dismiss', key: 'b' });
+        expect(indexes).toEqual([1]);
+        // Also when none is left
+        actor.send({ type: 'dismiss', key: 'a' });
+        expect(indexes).toEqual([1, 0]);
+    });
+
+    it('applies the dismissals to each answer once', () => {
+        const { actor } = start();
+        const answer = { type: 'loaded', user: 'pat', notifications: [A, B] } as const;
+        actor.send(answer);
+        const before = actor.getSnapshot();
+        actor.send(answer);
+        expect(actor.getSnapshot()).toBe(before);
+        // The same answer for another person is a new one
+        actor.send({ ...answer, user: 'sam' });
+        expect(actor.getSnapshot().context.shown).toEqual([A, B]);
+    });
 });

@@ -185,10 +185,7 @@ export class NotificationBanner extends LitElement {
     declare notificationIconSize: string;
 
     readonly #notifications = new ActorController(this, notificationsMachine, {
-        input: () => {
-            this.#requested = JSON.stringify(this.#input);
-            return this.#input;
-        },
+        input: () => this.#input,
         selector: ({ context }) => context,
         compare: (previous, next) => previous.notifications === next.notifications,
     });
@@ -198,13 +195,12 @@ export class NotificationBanner extends LitElement {
 
     readonly #shown = new ActorController(this, dismissalsMachine, {
         input: () => ({ store: this.dismissals }),
+        effects: {
+            'focus.requested': ({ index }) => {
+                this.#focusDismiss(index);
+            },
+        },
     });
-
-    /** The answer of the API that the dismissals were last applied to. */
-    #loaded: readonly Notification[] | undefined;
-
-    /** What the notifications were last asked for with. */
-    #requested = '';
 
     constructor() {
         super();
@@ -234,18 +230,11 @@ export class NotificationBanner extends LitElement {
     }
 
     protected override willUpdate(): void {
-        // Also at the first update: the actor starts when the element connects, and a page can set
-        // attributes and properties after that
-        const requested = JSON.stringify(this.#input);
-        if (requested !== this.#requested) {
-            this.#requested = requested;
-            this.#notifications.send({ type: 'request.changed', ...this.#input });
-        }
+        // At every update, because the machines ignore what didn't change. Also at the first one: the
+        // actor starts when the element connects, and a page can set properties after that
+        this.#notifications.send({ type: 'request.changed', ...this.#input });
         const { user, notifications } = this.#notifications.selected;
-        if (notifications !== this.#loaded) {
-            this.#loaded = notifications;
-            this.#shown.send({ type: 'loaded', user, notifications });
-        }
+        this.#shown.send({ type: 'loaded', user, notifications });
     }
 
     protected override render(): TemplateResult {
@@ -306,17 +295,16 @@ export class NotificationBanner extends LitElement {
             class="dismiss"
             part="dismiss"
             aria-label=${bannerText(this, 'dismiss', notification.title)}
-            @click=${() => this.#dismiss(notification)}
+            @click=${() => {
+                this.#shown.send({ type: 'dismiss', key: dismissalKey(notification) });
+            }}
         >
             <span aria-hidden="true">&times;</span>
         </button>`;
     }
 
-    /** Dismisses it, and moves the focus to the button that takes its place, if there is one. */
-    async #dismiss(notification: Notification): Promise<void> {
-        const index = this.#shown.snapshot.context.shown.indexOf(notification);
-        this.#shown.send({ type: 'dismiss', key: dismissalKey(notification) });
-        await this.updateComplete;
+    /** Moves the focus to the button that took the place of a dismissed one, if there is one. */
+    #focusDismiss(index: number): void {
         const buttons = this.renderRoot.querySelectorAll<HTMLElement>('.dismiss');
         const next =
             buttons[Math.min(index, buttons.length - 1)] ??

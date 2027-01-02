@@ -1,9 +1,9 @@
-import { assign, setup } from 'xstate';
+import { assign, emit, setup } from 'xstate';
 import type { Notification } from '../../../src/lib/notifications-api';
 import { dismissalKey, type DismissalStore } from './dismissals';
 
 export type DismissalsEvent =
-    /** An answer of the API. */
+    /** The last answer of the API, at every update of the host. */
     | {
           readonly type: 'loaded';
           readonly user: string;
@@ -11,9 +11,19 @@ export type DismissalsEvent =
       }
     | { readonly type: 'dismiss'; readonly key: string };
 
+/** The focus moves on from the notification that was dismissed, once it is gone. */
+interface FocusRequested {
+    readonly type: 'focus.requested';
+    /** Where the notification was. */
+    readonly index: number;
+}
+
 interface DismissalsContext {
-    readonly store: DismissalStore;
+    /** A function, because XState saves the context when the element moves, and looks into objects. */
+    readonly store: () => DismissalStore;
     readonly user: string;
+    /** The answer that `shown` comes from. */
+    readonly loaded: readonly Notification[] | undefined;
     /** What the person dismissed here, in case the store can't keep it. */
     readonly dismissed: readonly string[];
     /** The notifications that the person has not dismissed. */
@@ -32,21 +42,31 @@ export const dismissalsMachine = setup({
         input: { readonly store: DismissalStore };
         context: DismissalsContext;
         events: DismissalsEvent;
+        emitted: FocusRequested;
     },
     actions: {
         remember: ({ context }, { key }: { readonly key: string }) => {
-            const { store, user } = context;
+            const { user } = context;
+            const store = context.store();
             store.write(user, [...new Set([...store.read(user), key])]);
         },
     },
     guards: {
+        isNewAnswer: (
+            { context },
+            {
+                user,
+                notifications,
+            }: Pick<DismissalsEvent & { type: 'loaded' }, 'user' | 'notifications'>,
+        ) => notifications !== context.loaded || user !== context.user,
         isEmpty: ({ context }) => context.shown.length === 0,
     },
 }).createMachine({
     id: 'dismissals',
     context: ({ input }) => ({
-        store: input.store,
+        store: () => input.store,
         user: '',
+        loaded: undefined,
         dismissed: [],
         shown: [],
         last: undefined,
@@ -54,17 +74,19 @@ export const dismissalsMachine = setup({
     initial: 'empty',
     on: {
         loaded: {
+            guard: { type: 'isNewAnswer', params: ({ event }) => event },
             target: '.showing',
             actions: assign(({ context, event }) => {
                 const samePerson = event.user === context.user;
                 const dismissed = [
                     ...new Set([
-                        ...context.store.read(event.user),
+                        ...context.store().read(event.user),
                         ...(samePerson ? context.dismissed : []),
                     ]),
                 ];
                 return {
                     user: event.user,
+                    loaded: event.notifications,
                     dismissed,
                     last: samePerson ? context.last : undefined,
                     shown: event.notifications.filter(
@@ -82,6 +104,12 @@ export const dismissalsMachine = setup({
                 dismiss: {
                     actions: [
                         { type: 'remember', params: ({ event }) => event },
+                        emit(({ context, event }) => ({
+                            type: 'focus.requested' as const,
+                            index: context.shown.findIndex(
+                                (notification) => dismissalKey(notification) === event.key,
+                            ),
+                        })),
                         assign(({ context, event }) => ({
                             dismissed: [...context.dismissed, event.key],
                             last: context.shown.find(
