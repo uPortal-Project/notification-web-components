@@ -1,143 +1,61 @@
 {
-    "private": true,
-    "devDependencies": {
-        "@commitlint/cli": "^8.0.0",
-        "@commitlint/config-conventional": "^8.0.0",
-        "@commitlint/travis-cli": "^8.0.0",
-        "@mapbox/stylelint-processor-arbitrary-tags": "^0.3.0",
-        "@vue/eslint-config-prettier": "^5.0.0",
-        "babel-eslint": "^10.0.0",
-        "eslint": "^6.0.0",
-        "eslint-config-google": "^0.14.0",
-        "eslint-plugin-flowtype": "^4.0.0",
-        "eslint-plugin-import": "^2.14.0",
-        "eslint-plugin-prettier": "^3.1.0",
-        "eslint-plugin-vue": "^5.0.0-beta.3",
-        "lerna": "^3.4.0",
-        "lerna-webjar": "^1.1.1",
-        "lint-staged": "^9.0.0",
-        "npm-run-all": "^4.1.5",
-        "prettier-eslint-cli": "^5.0.0",
-        "prettier-stylelint": "^0.4.2",
-        "remark-cli": "^7.0.0",
-        "remark-preset-lint-recommended": "^3.0.1",
-        "remark-validate-links": "^9.0.0",
-        "stylelint": "^12.0.0",
-        "stylelint-config-standard": "^19.0.0",
-        "yorkie": "^2.0.0"
-    },
-    "scripts": {
-        "bootstrap": "lerna bootstrap --ci",
-        "prebuild": "rm -rf \"**/node_modules\" && npm ci && lerna bootstrap --ci",
-        "build": "lerna run build",
-        "ci:commitlint": "commitlint-travis",
-        "format": "run-p format:*",
-        "format:js": "prettier-eslint --write '**/*.{js,vue}'",
-        "format:md": "prettier --write '**/*.md'",
-        "format:html": "prettier --write '**/*.html'",
-        "format:css": "prettier-stylelint --write '**/*.css'",
-        "lint": "run-s lint:*",
-        "lint:js": "eslint --ext vue .",
-        "lint:css": "stylelint '**/*.{css,scss,vue}' --syntax scss",
-        "lint:md": "remark --frail '*.md' 'docs/**/*.md' '@uportal/*/*.md'",
-        "start": "lerna run start",
-        "test": "run-s test:* lint:*",
-        "test:packages": "lerna run test",
-        "publish-webjar": "lerna-webjar"
-    },
-    "workspaces": [
-        "@uportal/*"
-    ],
-    "commitlint": {
-        "extends": [
-            "@commitlint/config-conventional"
-        ]
-    },
-    "eslintConfig": {
-        "root": true,
-        "parserOptions": {
-            "parser": "babel-eslint"
-        },
-        "extends": [
-            "plugin:vue/strongly-recommended",
-            "eslint:recommended",
-            "google"
-        ],
-        "env": {
-            "node": true,
-            "browser": true,
-            "es6": true
-        },
-        "rules": {
-            "no-invalid-this": "off",
-            "require-jsdoc": "off",
-            "max-len": "off",
-            "no-console": "warn",
-            "vue/html-closing-bracket-newline": "warn"
-        }
-    },
-    "prettier": {
-        "singleQuote": true,
-        "tabWidth": 4,
-        "jsxBracketSameLine": true,
-        "printWidth": 100
-    },
-    "gitHooks": {
-        "commit-msg": "commitlint -e",
-        "pre-commit": "lint-staged"
-    },
-    "lint-staged": {
-        "*.{js,vue}": [
-            "prettier-eslint --write",
-            "git add"
-        ],
-        "*.css": [
-            "prettier-stylelint --write",
-            "git add"
-        ],
-        "*.scss": [
-            "prettier --write --parser scss",
-            "stylelint --syntax scss",
-            "git add"
-        ],
-        "*.{html,md,json}": [
-            "prettier --write",
-            "git add"
-        ]
-    },
-    "stylelint": {
-        "processors": [
-            "@mapbox/stylelint-processor-arbitrary-tags"
-        ],
-        "extends": "stylelint-config-standard",
-        "rules": {
-            "no-empty-source": null,
-            "no-descending-specificity": null,
-            "indentation": 4
-        }
-    },
-    "remarkConfig": {
-        "plugins": [
-            "preset-lint-recommended",
-            "validate-links",
-            [
-                "remark-lint-list-item-indent",
-                false
-            ]
-        ]
-    },
-    "renovate": {
-        "extends": [
-            "config:base",
-            ":rebaseStalePrs",
-            ":preserveSemverRanges"
-        ],
-        "lockFileMaintenance": {
-            "enabled": true
-        }
-    },
-    "engines": {
-        "node": "^10.0.0 || ^11.0.0",
-        "npm": "^6.5.0"
-    }
+  "name": "notification-web-components",
+  "version": "0.0.0",
+  "private": true,
+  "description": "uPortal's notification web components (Lit), built and tested with Vite+",
+  "license": "Apache-2.0",
+  "workspaces": [
+    "@uportal/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "start": "vp dev demo",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "lint:md": "remark --frail '*.md' 'docs/**/*.md' '@uportal/*/*.md'",
+    "lint:commits": "commitlint",
+    "test": "vp test run --project unit --project browser --coverage",
+    "test:engines": "vp test run --project \"engines*\"",
+    "build": "node scripts/build.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:legacy": "node scripts/legacy-e2e.ts"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@playwright/test": "1.66.1",
+    "@vitest/browser": "5.1.2",
+    "@vitest/browser-playwright": "5.1.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "@xstate/graph": "3.0.4",
+    "axe-core": "4.14.0",
+    "date-fns": "4.4.0",
+    "dompurify": "3.5.2",
+    "lit": "3.3.3",
+    "playwright": "1.66.1",
+    "remark-cli": "12.0.1",
+    "remark-preset-lint-recommended": "7.0.1",
+    "remark-validate-links": "13.1.0",
+    "vite-plus": "1.12.0",
+    "xstate": "5.33.2"
+  },
+  "commitlint": {
+    "extends": [
+      "@commitlint/config-conventional"
+    ]
+  },
+  "remarkConfig": {
+    "plugins": [
+      "preset-lint-recommended",
+      "validate-links",
+      [
+        "remark-lint-list-item-indent",
+        false
+      ]
+    ]
+  },
+  "engines": {
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+  }
 }

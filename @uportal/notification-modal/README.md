@@ -1,26 +1,18 @@
-# Notification Modal Web Component
+# Notification Modal
 
 [![NPM Version](https://img.shields.io/npm/v/@uportal/notification-modal.svg)](https://www.npmjs.com/package/@uportal/notification-modal)
 [![Maven Central](https://maven-badges.herokuapp.com/maven-central/org.webjars.npm/uportal__notification-modal/badge.svg)](https://maven-badges.herokuapp.com/maven-central/org.webjars.npm/uportal__notification-modal)
-[![Build Status](https://travis-ci.com/uPortal-contrib/notification-web-components.svg?branch=master)](https://travis-ci.com/uPortal-contrib/notification-web-components)
 
-## Installation
+Shows the user's notifications one after another in a modal dialog.
 
-See the [top level README](../../README.md)
-
-## Development Setup
-
-```bash
-# install dependencies
-npm install
-
-# start demo server
-npm run serve
-
-#  run lint checks and unit tests
-npm test
+```html
+<script src="/resource-server/webjars/uportal__notification-modal/dist/notification-modal.min.js" defer></script>
+<notification-modal
+    notification-api-url="/NotificationPortlet/api/v2/notifications?minPriority=3"
+></notification-modal>
 ```
 
-## Vue CLI Guide
+The script needs no other script or stylesheet on the page.
 
-<https://cli.vuejs.org/guide/>
+[The Components](https://github.com/uPortal-Project/notification-web-components/blob/master/docs/en/developer/COMPONENTS.md#notification-modal)
+describes its attributes, slots, custom properties and parts.

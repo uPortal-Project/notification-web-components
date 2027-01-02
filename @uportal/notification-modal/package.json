@@ -1,82 +1,22 @@
 {
-    "name": "@uportal/notification-modal",
-    "version": "1.0.2",
-    "publishConfig": {
-        "access": "public"
-    },
-    "repository": {
-        "type": "git",
-        "url": "git+https://github.com/uPortal-contrib/notification-web-components.git"
-    },
-    "bugs": {
-        "url": "https://github.com/uPortal-contrib/notification-web-components/issues"
-    },
-    "homepage": "https://github.com/uPortal-contrib/notification-web-components#readme",
-    "main": "dist/notification-modal.js",
-    "source": "src/components/NotificationModal.vue",
-    "scripts": {
-        "serve": "vue-cli-service serve",
-        "build": "vue-cli-service build --target wc --name notification-modal 'src/components/NotificationModal.vue'",
-        "prebuild": "babel node_modules/@vue/web-component-wrapper/dist/vue-wc-wrapper.js -o node_modules/@vue/web-component-wrapper/dist/vue-wc-wrapper.js",
-        "lint": "vue-cli-service lint"
-    },
-    "dependencies": {
-        "@uportal/open-id-connect": "1.33.2",
-        "axios": "0.19.2",
-        "bootstrap-vue": "2.0.0-rc.21",
-        "vue": "^2.6.10"
-    },
-    "devDependencies": {
-        "@babel/cli": "^7.5.5",
-        "@babel/core": "^7.5.5",
-        "@babel/plugin-transform-runtime": "^7.5.5",
-        "@babel/preset-env": "^7.5.5",
-        "@vue/cli-plugin-babel": "3.12.1",
-        "@vue/cli-plugin-eslint": "3.12.1",
-        "@vue/cli-service": "3.12.1",
-        "@vue/eslint-config-prettier": "5.1.0",
-        "eslint": "^6.1.0",
-        "eslint-plugin-prettier": "^3.1.0",
-        "eslint-plugin-vue": "^5.2.3",
-        "lint-staged": "9.5.0",
-        "node-sass": "4.13.0",
-        "sass-loader": "8.0.0",
-        "vue-template-compiler": "2.6.11"
-    },
-    "eslintConfig": {
-        "root": true,
-        "env": {
-            "node": true
-        },
-        "extends": [
-            "plugin:vue/essential",
-            "@vue/prettier"
-        ],
-        "rules": {},
-        "parserOptions": {
-            "parser": "babel-eslint"
-        }
-    },
-    "postcss": {
-        "plugins": {
-            "autoprefixer": {}
-        }
-    },
-    "browserslist": [
-        "last 2 versions",
-        "not ie < 11"
-    ],
-    "gitHooks": {
-        "pre-commit": "lint-staged"
-    },
-    "lint-staged": {
-        "*.js": [
-            "vue-cli-service lint",
-            "git add"
-        ],
-        "*.vue": [
-            "vue-cli-service lint",
-            "git add"
-        ]
-    }
+  "name": "@uportal/notification-modal",
+  "version": "2.0.0-alpha.0",
+  "description": "Shows notifications in a modal dialog on a uPortal page",
+  "homepage": "https://github.com/uPortal-Project/notification-web-components#readme",
+  "bugs": {
+    "url": "https://github.com/uPortal-Project/notification-web-components/issues"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/uPortal-Project/notification-web-components.git",
+    "directory": "@uportal/notification-modal"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "dist/notification-modal.js",
+  "publishConfig": {
+    "access": "public"
+  }
 }
