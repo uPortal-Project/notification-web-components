@@ -1,4 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { ActorController } from '../state/actor-controller';
+import { supply } from '../state/supply';
+import { popupMachine, type PopupEnd, type PopupMachine } from './popup.machine';
 
 /** Room to leave between a popup and the edge of the window, in px. */
 const MARGIN = 8;
@@ -11,43 +14,78 @@ const STEPS: Readonly<Record<string, (index: number, count: number) => number>> 
 };
 
 /**
- * Opens and closes one of the popups in an element: a button (`data-popup-button`) and a panel
- * (`data-popup-panel`), whose `data-popup-item`s the arrow keys walk through. Escape, a click or
- * focus elsewhere, and the button close it. The template renders the panel for the `openKey`.
+ * Connects the popups in an element to popup.machine.ts. A popup is a button
+ * (`data-popup-button`) and a panel (`data-popup-panel`), whose `data-popup-item`s the arrow keys
+ * walk through. Escape, a click or focus elsewhere, and the button close it. The template renders
+ * the panel for the popup that is open.
  */
 export class PopupController implements ReactiveController {
     readonly #host: ReactiveControllerHost & HTMLElement;
-    #openKey: string | undefined;
-    /** The item to focus once the panel is rendered. */
-    #focusAfterOpen: 'first' | 'last' | undefined;
+    readonly #popup: ActorController<PopupMachine, string | undefined>;
 
     constructor(host: ReactiveControllerHost & HTMLElement) {
         this.#host = host;
+        // Before the actor's own controller, so that a panel is in its place before the focus moves
         host.addController(this);
+        this.#popup = new ActorController(
+            host,
+            supply(
+                popupMachine.provide({
+                    guards: {
+                        isOutside: (_, { path }) => {
+                            const popup = this.#part('panel')?.parentElement;
+                            return popup !== null && popup !== undefined && !path.includes(popup);
+                        },
+                    },
+                }),
+                {
+                    focusButton: () => this.#part('button')?.focus(),
+                    focusItem: (_, { index }) => {
+                        this.#focusItem(index);
+                    },
+                    keepInWindow: () => {
+                        this.#keepInWindow();
+                    },
+                },
+            ),
+            {
+                selector: ({ context }) => context.openKey,
+                effects: {
+                    'item.focus.requested': ({ index }) => {
+                        this.#focusItem(index);
+                    },
+                },
+            },
+        );
+        // After the actor's own controller, which then keeps the event until the host is back. The
+        // actor itself would lose it when the host leaves during one of its actions
+        host.addController({
+            hostDisconnected: () => {
+                this.close();
+            },
+        });
     }
 
     isOpen(key: string): boolean {
-        return this.#openKey === key;
+        return this.#popup.selected === key;
     }
 
     /** Opens the popup, or closes it. A keyboard user lands on the first item of a menu. */
-    toggle(key: string, focus?: 'first'): void {
-        if (this.isOpen(key)) {
-            this.close();
-        } else {
-            this.#open(key, focus);
-        }
+    toggle(key: string, focus?: PopupEnd): void {
+        this.#popup.send({ type: 'toggle', key, focus });
     }
 
     close({ returnFocus = false } = {}): void {
-        if (this.#openKey === undefined) {
-            return;
-        }
-        if (returnFocus) {
-            this.#part('button')?.focus();
-        }
-        this.#openKey = undefined;
-        this.#host.requestUpdate();
+        this.#popup.send({ type: 'close', returnFocus });
+    }
+
+    /** Closes the popup and posts to the address of the item that the user chose. */
+    choose(
+        address: string | null | undefined,
+        target: '_self' | '_blank',
+        { returnFocus = false } = {},
+    ): void {
+        this.#popup.send({ type: 'choose', address, target, returnFocus });
     }
 
     /** For the element around the button and the panel. */
@@ -70,14 +108,16 @@ export class PopupController implements ReactiveController {
         if (!this.isOpen(key)) {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
-                this.#open(key, event.key === 'ArrowDown' ? 'first' : 'last');
+                const focus = event.key === 'ArrowDown' ? 'first' : 'last';
+                this.#popup.send({ type: 'open', key, focus });
             }
             return;
         }
         const items = this.#items();
         if (items.length > 0) {
             event.preventDefault();
-            items[step(items.indexOf(event.target), items.length)]?.focus();
+            const index = step(items.indexOf(event.target), items.length);
+            this.#popup.send({ type: 'move', index });
         }
     }
 
@@ -95,31 +135,17 @@ export class PopupController implements ReactiveController {
         }
     }
 
-    hostConnected(): void {
-        document.addEventListener('pointerdown', this.#onPointerdown);
-        window.addEventListener('resize', this.#keepInWindow);
-    }
-
-    hostDisconnected(): void {
-        document.removeEventListener('pointerdown', this.#onPointerdown);
-        window.removeEventListener('resize', this.#keepInWindow);
-        this.close();
-    }
-
+    /** What holds while a popup is open, as its content can change at every update. */
     hostUpdated(): void {
-        // At every update: the panel can get other content while it is open
-        this.#keepInWindow();
-        if (this.#focusAfterOpen !== undefined) {
-            const items = this.#items();
-            items.at(this.#focusAfterOpen === 'first' ? 0 : -1)?.focus();
-            this.#focusAfterOpen = undefined;
+        if (!this.#host.isConnected || this.#popup.selected === undefined) {
+            return;
         }
-    }
-
-    #open(key: string, focus?: 'first' | 'last'): void {
-        this.#openKey = key;
-        this.#focusAfterOpen = focus;
-        this.#host.requestUpdate();
+        if (this.#part('panel') === null) {
+            // The host has other content now, without this popup
+            this.close();
+        } else {
+            this.#keepInWindow();
+        }
     }
 
     #part(part: 'button' | 'panel'): HTMLElement | null {
@@ -131,8 +157,13 @@ export class PopupController implements ReactiveController {
         return [...(this.#part('panel')?.querySelectorAll<HTMLElement>('[data-popup-item]') ?? [])];
     }
 
+    /** Counts from the end if the index is negative. */
+    #focusItem(index: number): void {
+        this.#items().at(index)?.focus();
+    }
+
     /** Moves a panel that would stick out of the window back into it. */
-    readonly #keepInWindow = (): void => {
+    #keepInWindow(): void {
         const panel = this.#part('panel');
         if (panel === null) {
             return;
@@ -150,12 +181,5 @@ export class PopupController implements ReactiveController {
         } else {
             panel.style.translate = '';
         }
-    };
-
-    readonly #onPointerdown = (event: PointerEvent): void => {
-        const popup = this.#part('panel')?.parentElement;
-        if (popup && !event.composedPath().includes(popup)) {
-            this.close();
-        }
-    };
+    }
 }

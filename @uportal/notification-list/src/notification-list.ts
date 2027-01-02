@@ -1,11 +1,4 @@
-import {
-    css,
-    html,
-    LitElement,
-    nothing,
-    type PropertyDeclarations,
-    type PropertyValues,
-} from 'lit';
+import { css, html, LitElement, nothing, type PropertyDeclarations } from 'lit';
 import type { TemplateResult } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 import { commentIcon, moreIcon } from '../../../src/lib/icons';
@@ -15,30 +8,15 @@ import {
     type NotificationAction,
     type NotificationRequest,
 } from '../../../src/lib/notifications-api';
-import { notificationsMachine, reportError } from '../../../src/lib/notifications.machine';
+import { notificationsMachine } from '../../../src/lib/notifications.machine';
 import { PopupController } from '../../../src/lib/popup-controller';
 import { flagProperty, textProperty } from '../../../src/lib/properties';
 import { notificationHtml } from '../../../src/lib/notification-html';
-import { postTo, safeLink } from '../../../src/lib/safe-url';
+import { safeLink } from '../../../src/lib/safe-url';
 import { bodyStyles, sharedStyles } from '../../../src/lib/shared-styles';
 import { ActorController } from '../../../src/state/actor-controller';
 import { dueDate } from './dates';
-
-const DEFAULT_COLORS: Readonly<Record<string, unknown>> = {
-    Announcement: '#6649bb',
-    Holds: '#487df9',
-    'To-Do': '#c85a89',
-};
-
-function parseColors(colorMap: string): Readonly<Record<string, unknown>> {
-    try {
-        const colors: unknown = JSON.parse(colorMap);
-        return { ...DEFAULT_COLORS, ...(typeof colors === 'object' ? colors : {}) };
-    } catch (error) {
-        reportError(error);
-        return DEFAULT_COLORS;
-    }
-}
+import { notificationListMachine } from './notification-list.machine';
 
 /**
  * Shows all of the user's notifications, each with its details, link and actions.
@@ -223,21 +201,14 @@ export class NotificationList extends LitElement {
     declare colorMap: string;
 
     readonly #notifications = new ActorController(this, notificationsMachine, {
-        input: () => {
-            this.#requested = JSON.stringify(this.#request);
-            return { request: this.#request };
-        },
+        input: () => ({ request: this.#request }),
+    });
+
+    readonly #list = new ActorController(this, notificationListMachine, {
+        selector: ({ context }) => context,
     });
 
     readonly #popup = new PopupController(this);
-
-    #colors: Readonly<Record<string, unknown>> = DEFAULT_COLORS;
-
-    /** The images that failed to load, which a placeholder replaces. */
-    readonly #brokenImages = new Set<string>();
-
-    /** What the notifications were last asked for with. */
-    #requested = '';
 
     constructor() {
         super();
@@ -257,26 +228,18 @@ export class NotificationList extends LitElement {
         };
     }
 
-    protected override willUpdate(changed: PropertyValues<this>): void {
-        if (changed.has('colorMap')) {
-            this.#colors = parseColors(this.colorMap);
-        }
-        // Also at the first update: the actor starts when the element connects, and a page can set
-        // attributes and properties after that
-        const requested = JSON.stringify(this.#request);
-        if (requested !== this.#requested) {
-            this.#requested = requested;
-            this.#popup.close();
-            this.#notifications.send({ type: 'request.changed', request: this.#request });
-        }
+    protected override willUpdate(): void {
+        // At every update, because the machine ignores what didn't change. Also at the first one: the
+        // actor starts when the element connects, and a page can set properties after that
+        const { search } = window.location;
+        this.#list.send({ type: 'input.changed', colorMap: this.colorMap, search });
+        this.#notifications.send({ type: 'request.changed', request: this.#request });
     }
 
     protected override render(): TemplateResult {
         const { snapshot } = this.#notifications;
         const { notifications } = snapshot.context;
-        // The portal redirects ?highlight= to the page's own parameter, pP_highlight
-        const query = new URLSearchParams(window.location.search);
-        const highlighted = query.get('highlight') ?? query.get('pP_highlight') ?? '';
+        const { highlighted } = this.#list.selected;
         const empty = snapshot.matches({ settled: 'ready' }) && notifications.length === 0;
         return html`<div
             class="notification-list-container"
@@ -383,18 +346,18 @@ export class NotificationList extends LitElement {
     }
 
     #image({ image }: Notification, category: string | undefined): TemplateResult {
-        if (image && !this.#brokenImages.has(image)) {
+        const { brokenImages, colors } = this.#list.selected;
+        if (image && !brokenImages.includes(image)) {
             return html`<img
                 class="media-image"
                 src=${image}
                 alt=""
                 @error=${() => {
-                    this.#brokenImages.add(image);
-                    this.requestUpdate();
+                    this.#list.send({ type: 'image.failed', image });
                 }}
             />`;
         }
-        const color = category === undefined ? undefined : this.#colors[category];
+        const color = category === undefined ? undefined : colors[category];
         return html`<div
             class="media-image img-placeholder"
             part="placeholder"
@@ -451,8 +414,9 @@ export class NotificationList extends LitElement {
                                       tabindex="-1"
                                       data-popup-item
                                       @click=${() => {
-                                          this.#popup.close({ returnFocus: true });
-                                          postTo(action.apiUrl, '_blank');
+                                          this.#popup.choose(action.apiUrl, '_blank', {
+                                              returnFocus: true,
+                                          });
                                       }}
                                   >
                                       ${action.label}

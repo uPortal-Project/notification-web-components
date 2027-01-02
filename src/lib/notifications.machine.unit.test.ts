@@ -79,6 +79,27 @@ describe('notificationsMachine', () => {
         expect(requested).toEqual([REQUEST, request, REQUEST]);
     });
 
+    it('ignores a request that is the same, whatever its values are', async () => {
+        const { actor, requested } = start([() => Promise.resolve([{ id: 'a' }])]);
+        await settled(actor);
+        // A page can set a property to anything
+        const odd = { ...REQUEST, filter: Number.NaN as unknown as string };
+        actor.send({ type: 'request.changed', request: odd, refreshMs: Number.NaN });
+        expect(requested).toHaveLength(2);
+        const before = actor.getSnapshot();
+        actor.send({ type: 'request.changed', request: { ...odd }, refreshMs: Number.NaN });
+        expect(actor.getSnapshot()).toBe(before);
+        expect(requested).toHaveLength(2);
+        for (const key of ['notificationApiUrl', 'userInfoApiUrl', 'tokenOrigins'] as const) {
+            actor.send({ type: 'request.changed', request: { ...REQUEST, [key]: '/other' } });
+        }
+        actor.send({ type: 'request.changed', request: { ...REQUEST, debug: true } });
+        actor.send({ type: 'request.changed', request: REQUEST });
+        actor.send({ type: 'request.changed', request: REQUEST, refreshMs: 1000 });
+        expect(requested).toHaveLength(8);
+        actor.stop();
+    });
+
     describe('with a refresh', () => {
         beforeEach(() => {
             vi.useFakeTimers();

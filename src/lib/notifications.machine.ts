@@ -1,6 +1,7 @@
-import { assertEvent, assign, fromCallback, fromPromise, setup } from 'xstate';
+import { assign, fromCallback, fromPromise, setup } from 'xstate';
 import {
     fetchNotifications,
+    sameRequest,
     NotAuthorizedError,
     type FetchedNotifications,
     type Notification,
@@ -22,8 +23,8 @@ interface NotificationsContext {
 }
 
 export type NotificationsEvent =
-    | ({ readonly type: 'request.changed' } & NotificationsInput)
-    | { readonly type: 'refresh.due' };
+    /** The host's properties, at every update. */
+    ({ readonly type: 'request.changed' } & NotificationsInput) | { readonly type: 'refresh.due' };
 
 /** Logs a failure where a site's developer looks for it. */
 export function reportError(error: unknown): void {
@@ -68,6 +69,8 @@ export const notificationsMachine = setup({
         },
     },
     guards: {
+        isNewRequest: ({ context }, { request, refreshMs = 0 }: NotificationsInput) =>
+            !sameRequest(request, context.request) || !Object.is(refreshMs, context.refreshMs),
         notAuthorized: (_, params: { readonly error: unknown }) =>
             params.error instanceof NotAuthorizedError,
     },
@@ -82,15 +85,13 @@ export const notificationsMachine = setup({
     initial: 'loading',
     on: {
         'request.changed': {
+            guard: { type: 'isNewRequest', params: ({ event }) => event },
             target: '.loading',
             reenter: true,
-            actions: assign(({ event }) => {
-                assertEvent(event, 'request.changed');
-                return {
-                    request: event.request,
-                    refreshMs: event.refreshMs ?? 0,
-                    notifications: [],
-                };
+            actions: assign({
+                request: ({ event }) => event.request,
+                refreshMs: ({ event }) => event.refreshMs ?? 0,
+                notifications: [],
             }),
         },
     },

@@ -35,6 +35,18 @@ export interface NotificationRequest {
     readonly tokenOrigins: string;
 }
 
+/** Whether both ask for the same, so that there is no need to ask again. */
+export function sameRequest(one: NotificationRequest, other: NotificationRequest): boolean {
+    // Not ===, because a page can set any value, also NaN
+    return (
+        Object.is(one.notificationApiUrl, other.notificationApiUrl) &&
+        Object.is(one.filter, other.filter) &&
+        Object.is(one.userInfoApiUrl, other.userInfoApiUrl) &&
+        Object.is(one.debug, other.debug) &&
+        Object.is(one.tokenOrigins, other.tokenOrigins)
+    );
+}
+
 const JWT = /^[\w-]+(?:\.[\w-]*){2,}$/;
 
 /** The user's signed ID token, from the portal's OpenID Connect userinfo endpoint. */

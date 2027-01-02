@@ -10,7 +10,7 @@ import {
 import { notificationsMachine } from '../../../src/lib/notifications.machine';
 import { PopupController } from '../../../src/lib/popup-controller';
 import { flagProperty, textProperty } from '../../../src/lib/properties';
-import { postTo, safeLink } from '../../../src/lib/safe-url';
+import { safeLink } from '../../../src/lib/safe-url';
 import { sharedStyles } from '../../../src/lib/shared-styles';
 import { ActorController } from '../../../src/state/actor-controller';
 
@@ -168,17 +168,11 @@ export class NotificationIcon extends LitElement {
     declare navigationStrategy: string;
 
     readonly #notifications = new ActorController(this, notificationsMachine, {
-        input: () => {
-            this.#requested = JSON.stringify(this.#request);
-            return { request: this.#request };
-        },
+        input: () => ({ request: this.#request }),
         selector: ({ context }) => context.notifications,
     });
 
     readonly #popup = new PopupController(this);
-
-    /** What the notifications were last asked for with. */
-    #requested = '';
 
     constructor() {
         super();
@@ -201,13 +195,9 @@ export class NotificationIcon extends LitElement {
     }
 
     protected override willUpdate(): void {
-        // Also at the first update: the actor starts when the element connects, and a page can set
-        // attributes and properties after that
-        const requested = JSON.stringify(this.#request);
-        if (requested !== this.#requested) {
-            this.#requested = requested;
-            this.#notifications.send({ type: 'request.changed', request: this.#request });
-        }
+        // At every update, because the machine ignores what didn't change. Also at the first one: the
+        // actor starts when the element connects, and a page can set properties after that
+        this.#notifications.send({ type: 'request.changed', request: this.#request });
     }
 
     protected override render(): TemplateResult {
@@ -294,8 +284,7 @@ export class NotificationIcon extends LitElement {
                 part=${part}
                 data-popup-item
                 @click=${() => {
-                    this.#popup.close();
-                    postTo(action.apiUrl, '_self');
+                    this.#popup.choose(action.apiUrl, '_self');
                 }}
             >
                 ${text}

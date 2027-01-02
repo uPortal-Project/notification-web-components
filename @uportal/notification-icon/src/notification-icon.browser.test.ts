@@ -203,6 +203,27 @@ describe('notification-icon', () => {
         element.remove();
     });
 
+    it.each(['Escape', 'ArrowDown'])('is closed after the page removed it on %s', async (key) => {
+        const element = await bell([READ]);
+        const home = element.parentElement;
+        await open(element);
+        find(element, 'li a').focus();
+        // Both keys move the focus, to the button or to the next item
+        element.shadowRoot?.addEventListener(
+            'focusin',
+            () => {
+                element.remove();
+            },
+            { once: true },
+        );
+        find(element, 'li a').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        expect(element.isConnected).toBe(false);
+        home?.append(element);
+        await element.updateComplete;
+        expect(isOpen(element)).toBe(false);
+        await open(element);
+    });
+
     it('lets the user reach what the page put into its slot', async () => {
         const clicks: Event[] = [];
         const element = await bell([], '', '<button slot="empty">My settings</button>');
